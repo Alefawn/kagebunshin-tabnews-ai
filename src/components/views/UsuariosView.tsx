@@ -1,12 +1,21 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { useData } from '@/components/DataProvider';
 import { Modal, useUI } from '@/components/UIProvider';
-import { papeisAtribuiveis, podeEditarUsuario, podeGerenciarUsuarios } from '@/lib/permissoes';
-import { PAPEIS } from '@/lib/store';
+import UnidadeSelect from '@/components/UnidadeSelect';
+import {
+  descendentes,
+  ehAdmin,
+  estaNaSubarvore,
+  papeisAtribuiveis,
+  podeEditarUsuario,
+  podeGerenciarUsuarios
+} from '@/lib/permissoes';
+import { DESCRICAO_PAPEIS, PAPEIS, caminhoTexto } from '@/lib/store';
 import type { Papel, Usuario } from '@/lib/types';
-import { mensagemErro } from '@/lib/utils';
+import { initials, mensagemErro } from '@/lib/utils';
 
 function UsuarioFormModal({
   alvo,
@@ -17,24 +26,20 @@ function UsuarioFormModal({
   onClose: () => void;
   onSalvo: () => void;
 }) {
-  const { dados, usuario, criarUsuario, atualizarUsuario } = useData();
+  const { usuario, arvore, criarUsuario, atualizarUsuario } = useData();
   const { toast } = useUI();
   const edicao = Boolean(alvo);
-  const papeis = papeisAtribuiveis(usuario);
-  const divisoes = usuario.papel === 'admin' ? dados.divisoes : dados.divisoes.filter((item) => item.id === usuario.divisaoId);
-  const secoes = usuario.papel === 'admin' ? dados.secoes : dados.secoes.filter((item) => item.divisaoId === usuario.divisaoId);
-
   const [nome, setNome] = useState(alvo ? alvo.nome : '');
   const [email, setEmail] = useState(alvo ? alvo.email : '');
   const [senha, setSenha] = useState('');
-  const [papel, setPapel] = useState<Papel>(alvo ? alvo.papel : papeis[0] || 'usuario');
-  const [divisaoId, setDivisaoId] = useState(
-    alvo ? alvo.divisaoId || '' : usuario.divisaoId || (divisoes[0] ? divisoes[0].id : '')
-  );
-  const [secaoId, setSecaoId] = useState(alvo ? alvo.secaoId || '' : '');
+  const [unidadeId, setUnidadeId] = useState(alvo ? alvo.unidadeId || '' : usuario.unidadeId || '');
+  const [papel, setPapel] = useState<Papel>(alvo ? alvo.papel : 'usuario');
   const [cargo, setCargo] = useState(alvo ? alvo.cargo : '');
   const [ativo, setAtivo] = useState(alvo ? alvo.ativo : true);
   const [salvando, setSalvando] = useState(false);
+
+  const papeis = papeisAtribuiveis(usuario, arvore, unidadeId || null);
+  const papelEfetivo: Papel = papeis.indexOf(papel) === -1 ? papeis[0] || 'usuario' : papel;
 
   const salvar = async () => {
     const valorNome = nome.trim();
@@ -47,20 +52,12 @@ function UsuarioFormModal({
       toast('Informe o e-mail.', 'error');
       return;
     }
-    if (!edicao && senha.length < 8) {
-      toast('A senha precisa ter pelo menos 8 caracteres.', 'error');
-      return;
-    }
     if (senha && senha.length < 8) {
       toast('A senha precisa ter pelo menos 8 caracteres.', 'error');
       return;
     }
-    if (papel === 'usuario' && !secaoId) {
-      toast('Informe a seção do usuário.', 'error');
-      return;
-    }
-    if (papel === 'gestor' && !divisaoId) {
-      toast('Informe a divisão do gestor.', 'error');
+    if (!papeis.length) {
+      toast('Escolha uma unidade para esta pessoa.', 'error');
       return;
     }
     setSalvando(true);
@@ -69,18 +66,17 @@ function UsuarioFormModal({
         nome: valorNome,
         email: valorEmail,
         senha: senha || undefined,
-        papel,
-        divisaoId: papel === 'gestor' ? divisaoId : undefined,
-        secaoId: papel === 'usuario' ? secaoId : undefined,
+        papel: papelEfetivo,
+        unidadeId: unidadeId || null,
         cargo: cargo.trim(),
         ativo
       };
       if (alvo) {
         await atualizarUsuario(alvo.id, dadosUsuario);
-        toast('Usuário atualizado.');
+        toast('Pessoa atualizada.');
       } else {
-        await criarUsuario(dadosUsuario);
-        toast('Usuário criado.');
+        const criado = await criarUsuario(dadosUsuario);
+        toast(criado.vinculado ? 'Conta existente vinculada à empresa.' : 'Pessoa adicionada.');
       }
       onSalvo();
       onClose();
@@ -93,7 +89,7 @@ function UsuarioFormModal({
 
   return (
     <Modal
-      title={edicao ? 'Editar usuário' : 'Novo usuário'}
+      title={edicao ? 'Editar pessoa' : 'Nova pessoa'}
       wide
       onClose={onClose}
       footer={
@@ -109,10 +105,10 @@ function UsuarioFormModal({
     >
       <div className="form-grid">
         <div className="field">
-          <label htmlFor="usuario-nome">Nome *</label>
+          <label htmlFor="pessoa-nome">Nome *</label>
           <input
             className="input"
-            id="usuario-nome"
+            id="pessoa-nome"
             type="text"
             maxLength={60}
             value={nome}
@@ -120,21 +116,21 @@ function UsuarioFormModal({
           />
         </div>
         <div className="field">
-          <label htmlFor="usuario-email">E-mail *</label>
+          <label htmlFor="pessoa-email">E-mail *</label>
           <input
             className="input"
-            id="usuario-email"
+            id="pessoa-email"
             type="email"
             maxLength={90}
             value={email}
             onChange={(event) => setEmail(event.target.value)}
           />
         </div>
-        <div className="field">
-          <label htmlFor="usuario-senha">{edicao ? 'Nova senha' : 'Senha *'}</label>
+        <div className="field span-2">
+          <label htmlFor="pessoa-senha">{edicao ? 'Nova senha' : 'Senha'}</label>
           <input
             className="input"
-            id="usuario-senha"
+            id="pessoa-senha"
             type="password"
             autoComplete="new-password"
             minLength={8}
@@ -142,75 +138,46 @@ function UsuarioFormModal({
             onChange={(event) => setSenha(event.target.value)}
             placeholder={edicao ? 'Deixe em branco para manter' : 'Mínimo de 8 caracteres'}
           />
+          <small className="auth-hint">
+            {edicao
+              ? 'Opcional: preencha para trocar a senha desta pessoa.'
+              : 'Obrigatória para contas novas. Se o e-mail já tiver uma conta sem empresa, ela será vinculada e a senha ignorada.'}
+          </small>
         </div>
-        <div className="field">
-          <label htmlFor="usuario-papel">Papel *</label>
-          <select
-            className="select"
-            id="usuario-papel"
-            value={papel}
-            onChange={(event) => setPapel(event.target.value as Papel)}
-          >
+        <div className="field span-2">
+          <label htmlFor="pessoa-unidade">Unidade</label>
+          <UnidadeSelect
+            id="pessoa-unidade"
+            value={unidadeId}
+            onChange={setUnidadeId}
+            permitida={(id) => papeisAtribuiveis(usuario, arvore, id).length > 0}
+            opcaoVazia={ehAdmin(usuario) ? 'Sem unidade' : undefined}
+          />
+        </div>
+        <div className="field span-2">
+          <label>Papel *</label>
+          <div className="papel-cards" role="radiogroup" aria-label="Papel">
             {papeis.map((valor) => (
-              <option value={valor} key={valor}>
-                {PAPEIS[valor]}
-              </option>
+              <label className={'papel-card' + (papelEfetivo === valor ? ' active' : '')} key={valor}>
+                <input
+                  type="radio"
+                  name="pessoa-papel"
+                  value={valor}
+                  checked={papelEfetivo === valor}
+                  onChange={() => setPapel(valor)}
+                />
+                <span className={'badge badge-' + valor}>{PAPEIS[valor]}</span>
+                <small>{DESCRICAO_PAPEIS[valor]}</small>
+              </label>
             ))}
-          </select>
+          </div>
+          {papeis.length ? null : <small className="auth-hint">Escolha uma unidade para definir o papel.</small>}
         </div>
-        {papel === 'gestor' ? (
-          <div className="field">
-            <label htmlFor="usuario-divisao">Divisão *</label>
-            <select
-              className="select"
-              id="usuario-divisao"
-              value={divisaoId}
-              onChange={(event) => setDivisaoId(event.target.value)}
-            >
-              <option value="">Selecione</option>
-              {divisoes.map((divisao) => (
-                <option value={divisao.id} key={divisao.id}>
-                  {divisao.nome}
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : null}
-        {papel === 'usuario' ? (
-          <div className="field">
-            <label htmlFor="usuario-secao">Seção *</label>
-            <select
-              className="select"
-              id="usuario-secao"
-              value={secaoId}
-              onChange={(event) => setSecaoId(event.target.value)}
-            >
-              <option value="">Selecione</option>
-              {usuario.papel === 'admin'
-                ? dados.divisoes.map((divisao) => (
-                    <optgroup label={divisao.nome} key={divisao.id}>
-                      {secoes
-                        .filter((secao) => secao.divisaoId === divisao.id)
-                        .map((secao) => (
-                          <option value={secao.id} key={secao.id}>
-                            {secao.nome}
-                          </option>
-                        ))}
-                    </optgroup>
-                  ))
-                : secoes.map((secao) => (
-                    <option value={secao.id} key={secao.id}>
-                      {secao.nome}
-                    </option>
-                  ))}
-            </select>
-          </div>
-        ) : null}
         <div className="field">
-          <label htmlFor="usuario-cargo">Cargo</label>
+          <label htmlFor="pessoa-cargo">Cargo</label>
           <input
             className="input"
-            id="usuario-cargo"
+            id="pessoa-cargo"
             type="text"
             maxLength={60}
             value={cargo}
@@ -218,15 +185,15 @@ function UsuarioFormModal({
           />
         </div>
         <div className="field">
-          <label htmlFor="usuario-ativo">Status</label>
-          <label className="check" htmlFor="usuario-ativo">
+          <label htmlFor="pessoa-ativo">Status</label>
+          <label className="check" htmlFor="pessoa-ativo">
             <input
-              id="usuario-ativo"
+              id="pessoa-ativo"
               type="checkbox"
               checked={ativo}
               onChange={(event) => setAtivo(event.target.checked)}
             />
-            Usuário ativo
+            Pessoa ativa
           </label>
         </div>
       </div>
@@ -235,16 +202,22 @@ function UsuarioFormModal({
 }
 
 export default function UsuariosView() {
-  const { dados, usuario, listarUsuarios, removerUsuario } = useData();
+  const searchParams = useSearchParams();
+  const unidadeParam = searchParams.get('unidade') || '';
+  const { dados, usuario, arvore, listarUsuarios, removerUsuario, recarregar } = useData();
   const { toast, confirm } = useUI();
   const [usuarios, setUsuarios] = useState<Usuario[] | null>(null);
   const [erro, setErro] = useState('');
   const [busca, setBusca] = useState('');
   const [filtroPapel, setFiltroPapel] = useState('');
-  const [filtroDivisao, setFiltroDivisao] = useState('');
-  const [somentePendentes, setSomentePendentes] = useState(false);
+  const [filtroUnidade, setFiltroUnidade] = useState(unidadeParam);
+  const [incluirSubunidades, setIncluirSubunidades] = useState(true);
   const [formulario, setFormulario] = useState<{ alvo: Usuario | null } | null>(null);
   const permitido = podeGerenciarUsuarios(usuario);
+
+  useEffect(() => {
+    setFiltroUnidade(unidadeParam);
+  }, [unidadeParam]);
 
   const carregar = useCallback(async () => {
     try {
@@ -266,26 +239,34 @@ export default function UsuariosView() {
   }
 
   const termo = busca.trim().toLowerCase();
+  const alcance = filtroUnidade ? descendentes(arvore, filtroUnidade) : null;
   const lista = (usuarios || []).filter((item) => {
-    if (termo && (item.nome + ' ' + item.email).toLowerCase().indexOf(termo) === -1) return false;
+    if (termo && (item.nome + ' ' + item.email + ' ' + item.cargo).toLowerCase().indexOf(termo) === -1) return false;
     if (filtroPapel && item.papel !== filtroPapel) return false;
-    if (filtroDivisao && item.divisaoId !== filtroDivisao) return false;
-    if (somentePendentes && (item.divisaoId || item.papel === 'admin')) return false;
+    if (alcance) {
+      if (!item.unidadeId) return false;
+      if (incluirSubunidades ? !alcance.has(item.unidadeId) : item.unidadeId !== filtroUnidade) return false;
+    }
     return true;
   });
 
+  const recarregarTudo = async () => {
+    await carregar();
+    await recarregar();
+  };
+
   const excluir = async (item: Usuario) => {
     const ok = await confirm({
-      title: 'Excluir usuário',
-      message: 'Excluir o usuário "' + item.nome + '"?',
+      title: 'Excluir pessoa',
+      message: 'Excluir a conta de "' + item.nome + '"?',
       confirmLabel: 'Excluir',
       danger: true
     });
     if (!ok) return;
     try {
       await removerUsuario(item.id);
-      toast('Usuário excluído.');
-      await carregar();
+      toast('Pessoa excluída.');
+      await recarregarTudo();
     } catch (falha) {
       toast(mensagemErro(falha), 'error');
     }
@@ -295,166 +276,130 @@ export default function UsuariosView() {
     <>
       <div className="page-head">
         <div>
-          <h2>Usuários</h2>
-          <p>Pessoas com acesso ao painel, seus papéis e suas seções.</p>
+          <h2>Pessoas</h2>
+          <p>Quem tem acesso à empresa, em qual unidade e com qual papel.</p>
         </div>
         <div className="page-actions">
           <button className="btn btn-primary" type="button" onClick={() => setFormulario({ alvo: null })}>
-            Novo usuário
+            Nova pessoa
           </button>
         </div>
       </div>
       <div className="toolbar">
         <div className="field grow">
-          <label htmlFor="usuarios-busca">Buscar</label>
+          <label htmlFor="pessoas-busca">Buscar</label>
           <input
             className="input"
-            id="usuarios-busca"
+            id="pessoas-busca"
             type="search"
-            placeholder="Nome ou e-mail"
+            placeholder="Nome, e-mail ou cargo"
             value={busca}
             onChange={(event) => setBusca(event.target.value)}
           />
         </div>
         <div className="field">
-          <label htmlFor="usuarios-papel">Papel</label>
+          <label htmlFor="pessoas-unidade">Unidade</label>
+          <UnidadeSelect
+            id="pessoas-unidade"
+            value={filtroUnidade}
+            onChange={setFiltroUnidade}
+            opcaoVazia="Todas as unidades"
+            permitida={(id) =>
+              ehAdmin(usuario) || (usuario.unidadeId ? estaNaSubarvore(arvore, usuario.unidadeId, id) : false)
+            }
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="pessoas-subunidades">Subunidades</label>
+          <label className="check" htmlFor="pessoas-subunidades">
+            <input
+              id="pessoas-subunidades"
+              type="checkbox"
+              checked={incluirSubunidades}
+              onChange={(event) => setIncluirSubunidades(event.target.checked)}
+            />
+            Incluir subunidades
+          </label>
+        </div>
+        <div className="field">
+          <label htmlFor="pessoas-papel">Papel</label>
           <select
             className="select"
-            id="usuarios-papel"
+            id="pessoas-papel"
             value={filtroPapel}
             onChange={(event) => setFiltroPapel(event.target.value)}
           >
             <option value="">Todos</option>
-            <option value="admin">Administrador</option>
-            <option value="gestor">Gestor</option>
+            <option value="admin">Admin</option>
+            <option value="chefe">Chefe</option>
+            <option value="lider">Líder</option>
             <option value="usuario">Usuário</option>
           </select>
         </div>
-        {usuario.papel === 'admin' ? (
-          <div className="field">
-            <label htmlFor="usuarios-divisao">Divisão</label>
-            <select
-              className="select"
-              id="usuarios-divisao"
-              value={filtroDivisao}
-              onChange={(event) => setFiltroDivisao(event.target.value)}
-            >
-              <option value="">Todas</option>
-              {dados.divisoes.map((divisao) => (
-                <option value={divisao.id} key={divisao.id}>
-                  {divisao.nome}
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : null}
-        <div className="field">
-          <label htmlFor="usuarios-pendentes">Pendentes</label>
-          <label className="check" htmlFor="usuarios-pendentes">
-            <input
-              id="usuarios-pendentes"
-              type="checkbox"
-              checked={somentePendentes}
-              onChange={(event) => setSomentePendentes(event.target.checked)}
-            />
-            Somente pendentes
-          </label>
-        </div>
       </div>
       {erro ? <p className="empty">{erro}</p> : null}
-      <div className="table-wrap">
-        <table className="table" id="usuarios-tabela">
-          <thead>
-            <tr>
-              <th>Nome</th>
-              <th>E-mail</th>
-              <th>Papel</th>
-              <th>Divisão</th>
-              <th>Seção</th>
-              <th>Status</th>
-              <th className="col-acoes">Ações</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lista.length ? (
-              lista.map((item) => {
-                const divisao = dados.divisoes.find((valor) => valor.id === item.divisaoId);
-                const secao = dados.secoes.find((valor) => valor.id === item.secaoId);
-                const pendente = !item.divisaoId && item.papel !== 'admin';
-                const editavel = podeEditarUsuario(usuario, {
-                  id: item.id,
-                  papel: item.papel,
-                  divisaoId: item.divisaoId
-                });
-                return (
-                  <tr data-id={item.id} key={item.id}>
-                    <td>
-                      <strong>{item.nome}</strong>
-                    </td>
-                    <td>{item.email}</td>
-                    <td>
-                      <span className={'badge badge-' + item.papel}>{PAPEIS[item.papel]}</span>
-                    </td>
-                    <td>{divisao ? divisao.nome : pendente ? <span className="badge badge-danger">Pendente</span> : '—'}</td>
-                    <td>{secao ? secao.nome : '—'}</td>
-                    <td>
-                      <span className={'badge ' + (item.ativo ? 'badge-success' : 'badge-danger')}>
-                        {item.ativo ? 'Ativo' : 'Inativo'}
-                      </span>
-                    </td>
-                    <td className="col-acoes">
-                      {item.papel === 'admin' ? (
-                        <span className="small muted">Administrador do sistema</span>
-                      ) : editavel ? (
-                        <span className="acoes">
-                          <button
-                            className="icon-btn"
-                            type="button"
-                            onClick={() => setFormulario({ alvo: item })}
-                            aria-label={'Editar usuário ' + item.nome}
-                          >
-                            <svg viewBox="0 0 24 24" aria-hidden="true">
-                              <path d="M4 20h4l10-10-4-4L4 16v4Z" />
-                              <path d="m14 6 4 4" />
-                            </svg>
-                          </button>
-                          <button
-                            className="icon-btn btn-icon-danger"
-                            type="button"
-                            onClick={() => excluir(item)}
-                            aria-label={'Excluir usuário ' + item.nome}
-                          >
-                            <svg viewBox="0 0 24 24" aria-hidden="true">
-                              <path d="M4 7h16" />
-                              <path d="M9 7V4h6v3" />
-                              <path d="M6 7l1 13h10l1-13" />
-                              <path d="M10 11v6M14 11v6" />
-                            </svg>
-                          </button>
-                        </span>
-                      ) : (
-                        <span className="small muted">—</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })
-            ) : (
-              <tr>
-                <td colSpan={7}>
-                  <p className="empty">Nenhum usuário encontrado.</p>
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+      <div className="card pessoa-list" id="pessoas-lista">
+        {lista.length ? (
+          lista.map((item) => {
+            const editavel = podeEditarUsuario(usuario, arvore, {
+              id: item.id,
+              papel: item.papel,
+              unidadeId: item.unidadeId
+            });
+            return (
+              <div className="pessoa-row" data-id={item.id} key={item.id}>
+                <span className="avatar" aria-hidden="true">
+                  {initials(item.nome)}
+                </span>
+                <span className="pessoa-info">
+                  <strong>{item.nome}</strong>
+                  <small>{item.email}</small>
+                </span>
+                <span className="pessoa-cargo small muted">{item.cargo || 'Sem cargo'}</span>
+                <span className={'badge badge-' + item.papel}>{PAPEIS[item.papel]}</span>
+                <span className="pessoa-unidade small">
+                  {item.unidadeId ? caminhoTexto(dados.unidades, item.unidadeId) : 'Sem unidade'}
+                </span>
+                {item.ativo ? null : <span className="badge badge-danger">Inativo</span>}
+                <span className="acoes">
+                  {editavel ? (
+                    <button
+                      className="icon-btn"
+                      type="button"
+                      onClick={() => setFormulario({ alvo: item })}
+                      aria-label={'Editar pessoa ' + item.nome}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4 20h4l10-10-4-4L4 16v4Z" />
+                        <path d="m14 6 4 4" />
+                      </svg>
+                    </button>
+                  ) : null}
+                  {editavel && item.id !== usuario.id ? (
+                    <button
+                      className="icon-btn btn-icon-danger"
+                      type="button"
+                      onClick={() => excluir(item)}
+                      aria-label={'Excluir pessoa ' + item.nome}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4 7h16" />
+                        <path d="M9 7V4h6v3" />
+                        <path d="M6 7l1 13h10l1-13" />
+                        <path d="M10 11v6M14 11v6" />
+                      </svg>
+                    </button>
+                  ) : null}
+                </span>
+              </div>
+            );
+          })
+        ) : (
+          <p className="empty">Nenhuma pessoa encontrada.</p>
+        )}
       </div>
       {formulario ? (
-        <UsuarioFormModal
-          alvo={formulario.alvo}
-          onClose={() => setFormulario(null)}
-          onSalvo={carregar}
-        />
+        <UsuarioFormModal alvo={formulario.alvo} onClose={() => setFormulario(null)} onSalvo={recarregarTudo} />
       ) : null}
     </>
   );

@@ -31,7 +31,7 @@ const CATEGORIAS: Categoria[] = [
     descricao: 'Planeje entregas, acompanhe o sprint e mantenha o escopo documentado no mesmo lugar.',
     beneficios: [
       'Missões com prioridade, prazo e responsável em um kanban com arrastar e soltar.',
-      'Seções por frente de trabalho dentro da divisão de projetos.',
+      'Unidades por frente de trabalho dentro da diretoria de projetos.',
       'Wiki com busca e markdown para registrar escopo e decisões.'
     ],
     colunas: [
@@ -120,7 +120,7 @@ const CATEGORIAS: Categoria[] = [
     titulo: 'RH',
     descricao: 'Onboarding, avaliações e políticas com etapas claras e documentação acessível.',
     beneficios: [
-      'Divisões e seções para separar recrutamento, cultura e folha.',
+      'Unidades e subunidades para separar recrutamento, cultura e folha.',
       'Missões com prazo e responsável para cada etapa do processo.',
       'Wiki com políticas e procedimentos, com busca e markdown.'
     ],
@@ -147,7 +147,7 @@ const CATEGORIAS: Categoria[] = [
     descricao: 'Inventário, fornecedores e logística em quadros que refletem a rotina do dia a dia.',
     beneficios: [
       'Kanban de missões para inventário, fornecedores e logística.',
-      'Papéis Admin, Gestor e Usuário para cada equipe ver só o seu espaço.',
+      'Papéis Admin, Chefe, Líder e Usuário para cada equipe ver só o seu espaço.',
       'Wiki com procedimentos operacionais, com busca e markdown.'
     ],
     colunas: [
@@ -173,8 +173,8 @@ const CATEGORIAS: Categoria[] = [
     descricao: 'Fechamento, conciliação e orçamento com prazos visíveis e histórico documentado.',
     beneficios: [
       'Missões com prazo para fechamento, conciliação e orçamento.',
-      'Seções por rotina dentro da divisão financeira.',
-      'Perfis Admin, Gestor e Usuário com permissões por papel.'
+      'Unidades por rotina dentro da diretoria financeira.',
+      'Perfis Admin, Chefe, Líder e Usuário com permissões por papel.'
     ],
     colunas: [
       {

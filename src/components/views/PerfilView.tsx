@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useData } from '@/components/DataProvider';
 import { useUI } from '@/components/UIProvider';
-import { PAPEIS } from '@/lib/store';
+import { DESCRICAO_PAPEIS, PAPEIS, caminhoTexto } from '@/lib/store';
 import { initials, mensagemErro } from '@/lib/utils';
 
 export default function PerfilView() {
@@ -18,8 +18,8 @@ export default function PerfilView() {
   const [salvando, setSalvando] = useState(false);
   const [salvandoSenha, setSalvandoSenha] = useState(false);
 
-  const divisao = dados.divisoes.find((item) => item.id === usuario.divisaoId);
-  const secao = dados.secoes.find((item) => item.id === usuario.secaoId);
+  const empresa = dados.empresa;
+  const caminho = usuario.unidadeId ? caminhoTexto(dados.unidades, usuario.unidadeId) : 'Sem unidade';
 
   const salvar = async () => {
     const valorNome = nome.trim();
@@ -77,6 +77,7 @@ export default function PerfilView() {
           <strong id="perfil-preview-nome">{nome || 'Sem nome'}</strong>
           <small id="perfil-preview-cargo">{cargo || 'Sem cargo'}</small>
           <span className="badge">{usuario.email}</span>
+          {empresa ? <span className="badge">{empresa.nome}</span> : null}
           <span className={'badge badge-' + usuario.papel}>{PAPEIS[usuario.papel]}</span>
           {usuario.temGoogle ? <span className="badge badge-accent">Conta Google vinculada</span> : null}
         </div>
@@ -122,28 +123,22 @@ export default function PerfilView() {
             <div className="field">
               <label htmlFor="perfil-papel">Papel</label>
               <input className="input" id="perfil-papel" type="text" value={PAPEIS[usuario.papel]} disabled readOnly />
+              <small className="auth-hint">{DESCRICAO_PAPEIS[usuario.papel]}</small>
             </div>
             <div className="field">
-              <label htmlFor="perfil-divisao">Divisão</label>
+              <label htmlFor="perfil-empresa">Empresa</label>
               <input
                 className="input"
-                id="perfil-divisao"
+                id="perfil-empresa"
                 type="text"
-                value={divisao ? divisao.nome : 'Sem divisão'}
+                value={empresa ? empresa.nome : 'Sem empresa'}
                 disabled
                 readOnly
               />
             </div>
-            <div className="field">
-              <label htmlFor="perfil-secao">Seção</label>
-              <input
-                className="input"
-                id="perfil-secao"
-                type="text"
-                value={secao ? secao.nome : 'Sem seção'}
-                disabled
-                readOnly
-              />
+            <div className="field span-2">
+              <label htmlFor="perfil-unidade">Unidade</label>
+              <input className="input" id="perfil-unidade" type="text" value={caminho} disabled readOnly />
             </div>
             <div className="field span-2">
               <label htmlFor="perfil-bio">Bio</label>

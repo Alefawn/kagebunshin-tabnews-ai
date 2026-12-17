@@ -12,6 +12,7 @@ interface Props {
 export default function CadastroForm({ googleDisponivel, erroInicial }: Props) {
   const router = useRouter();
   const [nome, setNome] = useState('');
+  const [empresa, setEmpresa] = useState('');
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState(erroInicial);
@@ -25,7 +26,7 @@ export default function CadastroForm({ googleDisponivel, erroInicial }: Props) {
       const resposta = await fetch('/api/auth/cadastro', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ nome, email, senha })
+        body: JSON.stringify({ nome, email, senha, empresa })
       });
       const dados = (await resposta.json().catch(() => ({}))) as { erro?: string };
       if (!resposta.ok) {
@@ -60,6 +61,23 @@ export default function CadastroForm({ googleDisponivel, erroInicial }: Props) {
           onChange={(evento) => setNome(evento.target.value)}
           required
         />
+      </div>
+
+      <div className="field">
+        <label htmlFor="cadastro-empresa">Nome da empresa</label>
+        <input
+          className="input"
+          id="cadastro-empresa"
+          type="text"
+          autoComplete="organization"
+          value={empresa}
+          onChange={(evento) => setEmpresa(evento.target.value)}
+          required
+        />
+        <small className="auth-hint">
+          Você será o admin dessa empresa e poderá montar toda a estrutura: departamentos, divisões, seções,
+          equipes...
+        </small>
       </div>
 
       <div className="field">

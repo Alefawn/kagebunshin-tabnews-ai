@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useData } from './DataProvider';
 import { useUI } from './UIProvider';
 import Marca from '@/components/Marca';
+import OnboardingView from '@/components/views/OnboardingView';
 import { podeGerenciarUsuarios } from '@/lib/permissoes';
 import { PAPEIS } from '@/lib/store';
 import { initials } from '@/lib/utils';
@@ -30,12 +31,16 @@ const NAV: NavItem[] = [
     )
   },
   {
-    href: '/secoes',
-    label: 'Seções',
+    href: '/estrutura',
+    label: 'Estrutura',
     icon: (
       <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="m12 3 9 5-9 5-9-5 9-5Z" />
-        <path d="m3 13 9 5 9-5" />
+        <rect x="9" y="2.5" width="6" height="5" rx="1.2" />
+        <rect x="2.5" y="16.5" width="6" height="5" rx="1.2" />
+        <rect x="15.5" y="16.5" width="6" height="5" rx="1.2" />
+        <path d="M12 7.5v4" />
+        <path d="M5.5 16.5V14h13v2.5" />
+        <path d="M12 11.5V14" />
       </svg>
     )
   },
@@ -75,7 +80,7 @@ const NAV: NavItem[] = [
   },
   {
     href: '/usuarios',
-    label: 'Usuários',
+    label: 'Pessoas',
     restrito: true,
     icon: (
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -100,11 +105,11 @@ const NAV: NavItem[] = [
 
 const TITULOS: Record<string, string> = {
   '/inicio': 'Início',
-  '/secoes': 'Seções',
+  '/estrutura': 'Estrutura',
   '/missoes': 'Missões',
   '/wiki': 'Wiki',
   '/scripts': 'Scripts',
-  '/usuarios': 'Usuários',
+  '/usuarios': 'Pessoas',
   '/configuracoes': 'Configurações',
   '/perfil': 'Perfil'
 };
@@ -112,7 +117,7 @@ const TITULOS: Record<string, string> = {
 export default function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { usuario, tema, setTema, sair } = useData();
+  const { dados, usuario, tema, setTema, sair } = useData();
   const { toast } = useUI();
   const [drawerAberto, setDrawerAberto] = useState(false);
   const [temaResolvido, setTemaResolvido] = useState<'light' | 'dark'>('light');
@@ -141,7 +146,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   const titulo = TITULOS[pathname] || 'Início';
-  const itens = NAV.filter((item) => !item.restrito || podeGerenciarUsuarios(usuario));
+  const semEmpresa = !dados.empresa;
+  const itens = semEmpresa ? [] : NAV.filter((item) => !item.restrito || podeGerenciarUsuarios(usuario));
 
   const alternarTema = () => {
     setTema(temaResolvido === 'dark' ? 'light' : 'dark');
@@ -168,7 +174,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         aria-label="Navegação principal"
       >
         <div className="brand">
-          <Marca />
+          <Marca subtitulo={dados.empresa?.nome || 'Gestão integrada'} />
         </div>
 
         <nav className="nav">
@@ -251,7 +257,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <h1>{titulo}</h1>
         </header>
         <main className="view" tabIndex={-1}>
-          {children}
+          {semEmpresa ? <OnboardingView /> : children}
         </main>
       </div>
     </div>

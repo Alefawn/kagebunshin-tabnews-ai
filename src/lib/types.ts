@@ -2,7 +2,7 @@ export type Tema = 'light' | 'dark' | 'system';
 
 export type Prioridade = 'baixa' | 'media' | 'alta' | 'critica';
 
-export type Papel = 'admin' | 'gestor' | 'usuario';
+export type Papel = 'admin' | 'chefe' | 'lider' | 'usuario';
 
 export interface Coluna {
   id: string;
@@ -10,13 +10,13 @@ export interface Coluna {
   cor: string;
 }
 
-export interface SecaoCounts {
+export interface UnidadeCounts {
   missoes: number;
   wiki: number;
   scripts: number;
 }
 
-export interface Divisao {
+export interface Empresa {
   id: string;
   nome: string;
   descricao: string;
@@ -24,13 +24,32 @@ export interface Divisao {
   criadoEm: string;
 }
 
+export interface Unidade {
+  id: string;
+  paiId: string | null;
+  nome: string;
+  tipo: string;
+  descricao: string;
+  cor: string;
+  criadoEm: string;
+}
+
+export interface Pessoa {
+  id: string;
+  nome: string;
+  papel: Papel;
+  unidadeId: string | null;
+  cargo: string;
+  ativo: boolean;
+}
+
 export interface UsuarioSessao {
   id: string;
   nome: string;
   email: string;
   papel: Papel;
-  divisaoId: string | null;
-  secaoId: string | null;
+  empresaId: string | null;
+  unidadeId: string | null;
   cargo: string;
   telefone: string;
   bio: string;
@@ -43,8 +62,7 @@ export interface Usuario {
   nome: string;
   email: string;
   papel: Papel;
-  divisaoId: string | null;
-  secaoId: string | null;
+  unidadeId: string | null;
   cargo: string;
   telefone: string;
   bio: string;
@@ -52,20 +70,9 @@ export interface Usuario {
   criadoEm: string;
 }
 
-export interface Secao {
-  id: string;
-  divisaoId: string;
-  nome: string;
-  descricao: string;
-  responsavel: string;
-  cor: string;
-  criadoEm: string;
-}
-
 export interface Missao {
   id: string;
-  divisaoId: string;
-  secaoId: string;
+  unidadeId: string;
   colunaId: string;
   titulo: string;
   descricao: string;
@@ -79,8 +86,7 @@ export interface Missao {
 
 export interface WikiPage {
   id: string;
-  divisaoId: string;
-  secaoId: string;
+  unidadeId: string;
   titulo: string;
   conteudo: string;
   atualizadoEm: string;
@@ -88,8 +94,7 @@ export interface WikiPage {
 
 export interface Script {
   id: string;
-  divisaoId: string;
-  secaoId: string;
+  unidadeId: string;
   nome: string;
   linguagem: string;
   descricao: string;
@@ -99,8 +104,9 @@ export interface Script {
 
 export interface DadosPainel {
   usuario: UsuarioSessao;
-  divisoes: Divisao[];
-  secoes: Secao[];
+  empresa: Empresa | null;
+  unidades: Unidade[];
+  pessoas: Pessoa[];
   colunas: Coluna[];
   missoes: Missao[];
   wiki: WikiPage[];

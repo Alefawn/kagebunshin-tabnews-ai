@@ -36,7 +36,7 @@ export default async function CadastroPage({
           <Marca />
         </Link>
         <h1>Criar conta</h1>
-        <p className="auth-subtitle">Cadastre-se para aguardar a liberação de acesso.</p>
+        <p className="auth-subtitle">Crie sua conta e a sua empresa.</p>
         <CadastroForm googleDisponivel={googleDisponivel} erroInicial={erroInicial} />
       </div>
     </div>

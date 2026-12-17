@@ -22,8 +22,8 @@ interface LinhaSessao {
   nome: string;
   email: string;
   papel: Papel;
-  divisao_id: string | null;
-  secao_id: string | null;
+  empresa_id: string | null;
+  unidade_id: string | null;
   cargo: string;
   telefone: string;
   bio: string;
@@ -65,7 +65,7 @@ export async function usuarioAtual(): Promise<UsuarioSessao | null> {
   const token = jar.get(COOKIE_SESSAO)?.value;
   if (!token) return null;
   const linhas = await query<LinhaSessao>(
-    `SELECT u.id, u.nome, u.email, u.papel, u.divisao_id, u.secao_id, u.cargo, u.telefone, u.bio,
+    `SELECT u.id, u.nome, u.email, u.papel, u.empresa_id, u.unidade_id, u.cargo, u.telefone, u.bio,
             (u.senha_hash IS NOT NULL) AS tem_senha,
             (u.google_id IS NOT NULL) AS tem_google
        FROM sessoes s
@@ -80,8 +80,8 @@ export async function usuarioAtual(): Promise<UsuarioSessao | null> {
     nome: linha.nome,
     email: linha.email,
     papel: linha.papel,
-    divisaoId: linha.divisao_id,
-    secaoId: linha.secao_id,
+    empresaId: linha.empresa_id,
+    unidadeId: linha.unidade_id,
     cargo: linha.cargo,
     telefone: linha.telefone,
     bio: linha.bio,

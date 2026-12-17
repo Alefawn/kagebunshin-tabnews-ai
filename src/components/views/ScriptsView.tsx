@@ -3,37 +3,30 @@
 import { useState } from 'react';
 import { useData } from '@/components/DataProvider';
 import { Modal, useUI } from '@/components/UIProvider';
-import { podeCriarItem, podeEditarItem, podeExcluirItem } from '@/lib/permissoes';
-import { LINGUAGENS } from '@/lib/store';
+import UnidadeSelect from '@/components/UnidadeSelect';
+import { descendentes, podeCriarItem, podeEditarItem, podeExcluirItem } from '@/lib/permissoes';
+import { LINGUAGENS, ROTULO_GERAL, opcoesUnidades, unidadeNome } from '@/lib/store';
 import type { Script } from '@/lib/types';
 import { formatDate, mensagemErro, safeColor } from '@/lib/utils';
 
 function ScriptFormModal({ script, onClose }: { script?: Script | null; onClose: () => void }) {
-  const { dados, usuario, addScript, updateScript } = useData();
+  const { dados, usuario, arvore, addScript, updateScript } = useData();
   const { toast } = useUI();
   const edicao = Boolean(script);
 
-  const opcoesSecao = dados.secoes.filter((item) =>
-    podeCriarItem(usuario, { divisaoId: item.divisaoId, secaoId: item.id })
-  );
-  const secaoAtual =
-    script && script.secaoId && !opcoesSecao.some((item) => item.id === script.secaoId)
-      ? dados.secoes.find((item) => item.id === script.secaoId)
-      : undefined;
-  const secoes = secaoAtual ? [secaoAtual, ...opcoesSecao] : opcoesSecao;
-  const divisoesSemSecao = dados.divisoes.filter((item) =>
-    podeCriarItem(usuario, { divisaoId: item.id, secaoId: '' })
-  );
-  const permiteSemSecao = divisoesSemSecao.length > 0;
+  const permiteUnidade = (id: string) => podeCriarItem(usuario, arvore, id);
+  const permiteGeral = podeCriarItem(usuario, arvore, null);
+  const primeiraPermitida = opcoesUnidades(dados.unidades).find((opcao) => permiteUnidade(opcao.unidade.id));
+  const unidadePadrao =
+    usuario.unidadeId && permiteUnidade(usuario.unidadeId)
+      ? usuario.unidadeId
+      : primeiraPermitida
+        ? primeiraPermitida.unidade.id
+        : '';
 
   const [nome, setNome] = useState(script ? script.nome : '');
   const [linguagem, setLinguagem] = useState(script ? script.linguagem : 'Bash');
-  const [secaoId, setSecaoId] = useState(
-    script ? script.secaoId : permiteSemSecao ? '' : secoes[0] ? secoes[0].id : ''
-  );
-  const [divisaoId, setDivisaoId] = useState(
-    script ? script.divisaoId : usuario.divisaoId || (divisoesSemSecao[0] ? divisoesSemSecao[0].id : '')
-  );
+  const [unidadeId, setUnidadeId] = useState(script ? script.unidadeId : unidadePadrao);
   const [descricao, setDescricao] = useState(script ? script.descricao : '');
   const [codigo, setCodigo] = useState(script ? script.codigo : '');
   const [salvando, setSalvando] = useState(false);
@@ -49,8 +42,7 @@ function ScriptFormModal({ script, onClose }: { script?: Script | null; onClose:
       const dadosScript = {
         nome: valorNome,
         linguagem,
-        secaoId,
-        divisaoId: secaoId ? undefined : divisaoId,
+        unidadeId,
         descricao: descricao.trim(),
         codigo
       };
@@ -114,38 +106,15 @@ function ScriptFormModal({ script, onClose }: { script?: Script | null; onClose:
           </select>
         </div>
         <div className="field">
-          <label htmlFor="script-secao">Seção</label>
-          <select
-            className="select"
-            id="script-secao"
-            value={secaoId}
-            onChange={(event) => setSecaoId(event.target.value)}
-          >
-            {permiteSemSecao ? <option value="">Sem seção</option> : null}
-            {secoes.map((secao) => (
-              <option value={secao.id} key={secao.id}>
-                {secao.nome}
-              </option>
-            ))}
-          </select>
+          <label htmlFor="script-unidade">Unidade</label>
+          <UnidadeSelect
+            id="script-unidade"
+            value={unidadeId}
+            onChange={setUnidadeId}
+            permitida={permiteUnidade}
+            opcaoVazia={permiteGeral ? ROTULO_GERAL : undefined}
+          />
         </div>
-        {permiteSemSecao && !secaoId ? (
-          <div className="field">
-            <label htmlFor="script-divisao">Divisão</label>
-            <select
-              className="select"
-              id="script-divisao"
-              value={divisaoId}
-              onChange={(event) => setDivisaoId(event.target.value)}
-            >
-              {divisoesSemSecao.map((divisao) => (
-                <option value={divisao.id} key={divisao.id}>
-                  {divisao.nome}
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : null}
         <div className="field span-2">
           <label htmlFor="script-descricao">Descrição</label>
           <input
@@ -175,21 +144,27 @@ function ScriptFormModal({ script, onClose }: { script?: Script | null; onClose:
 }
 
 export default function ScriptsView() {
-  const { dados, usuario, removeScript } = useData();
+  const { dados, usuario, arvore, removeScript } = useData();
   const { toast, confirm } = useUI();
   const [busca, setBusca] = useState('');
   const [linguagem, setLinguagem] = useState('');
-  const [secaoId, setSecaoId] = useState('');
+  const [filtroUnidade, setFiltroUnidade] = useState('');
+  const [incluirSubunidades, setIncluirSubunidades] = useState(true);
   const [formulario, setFormulario] = useState<{ script: Script | null } | null>(null);
 
   const termo = busca.trim().toLowerCase();
   const podeCriar =
-    dados.secoes.some((secao) => podeCriarItem(usuario, { divisaoId: secao.divisaoId, secaoId: secao.id })) ||
-    dados.divisoes.some((divisao) => podeCriarItem(usuario, { divisaoId: divisao.id, secaoId: '' }));
+    dados.unidades.some((unidade) => podeCriarItem(usuario, arvore, unidade.id)) ||
+    podeCriarItem(usuario, arvore, null);
+  const alcance = filtroUnidade
+    ? incluirSubunidades
+      ? descendentes(arvore, filtroUnidade)
+      : new Set([filtroUnidade])
+    : null;
 
   const lista = dados.scripts.filter((script) => {
     if (linguagem && script.linguagem !== linguagem) return false;
-    if (secaoId && script.secaoId !== secaoId) return false;
+    if (alcance && !alcance.has(script.unidadeId)) return false;
     if (termo) {
       const alvo = (script.nome + ' ' + script.descricao + ' ' + script.codigo).toLowerCase();
       if (alvo.indexOf(termo) === -1) return false;
@@ -288,28 +263,33 @@ export default function ScriptsView() {
           </select>
         </div>
         <div className="field">
-          <label htmlFor="scripts-secao">Seção</label>
-          <select
-            className="select"
-            id="scripts-secao"
-            value={secaoId}
-            onChange={(event) => setSecaoId(event.target.value)}
-          >
-            <option value="">Todas as seções</option>
-            {dados.secoes.map((secao) => (
-              <option value={secao.id} key={secao.id}>
-                {secao.nome}
-              </option>
-            ))}
-          </select>
+          <label htmlFor="scripts-unidade">Unidade</label>
+          <UnidadeSelect
+            id="scripts-unidade"
+            value={filtroUnidade}
+            onChange={setFiltroUnidade}
+            opcaoVazia="Todas as unidades"
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="scripts-subunidades">Subunidades</label>
+          <label className="check" htmlFor="scripts-subunidades">
+            <input
+              id="scripts-subunidades"
+              type="checkbox"
+              checked={incluirSubunidades}
+              onChange={(event) => setIncluirSubunidades(event.target.checked)}
+            />
+            Incluir subunidades
+          </label>
         </div>
       </div>
       <div className="grid grid-scripts" id="scripts-lista">
         {lista.length ? (
           lista.map((script) => {
-            const secao = dados.secoes.find((item) => item.id === script.secaoId);
-            const editavel = podeEditarItem(usuario, script);
-            const excluivel = podeExcluirItem(usuario, script);
+            const unidade = dados.unidades.find((item) => item.id === script.unidadeId);
+            const editavel = podeEditarItem(usuario, arvore, script.unidadeId || null);
+            const excluivel = podeExcluirItem(usuario, arvore, script.unidadeId || null);
             return (
               <article className="card script-card" data-id={script.id} key={script.id}>
                 <div className="script-head">
@@ -319,15 +299,15 @@ export default function ScriptsView() {
                 <div className="script-body">
                   <p>{script.descricao || 'Sem descrição.'}</p>
                   <div>
-                    {secao ? (
+                    {unidade ? (
                       <span
                         className="badge"
-                        style={{ background: safeColor(secao.cor) + '22', color: safeColor(secao.cor) }}
+                        style={{ background: safeColor(unidade.cor) + '22', color: safeColor(unidade.cor) }}
                       >
-                        {secao.nome}
+                        {unidadeNome(dados, script.unidadeId || null)}
                       </span>
                     ) : (
-                      <span className="badge">Sem seção</span>
+                      <span className="badge">{ROTULO_GERAL}</span>
                     )}
                   </div>
                 </div>

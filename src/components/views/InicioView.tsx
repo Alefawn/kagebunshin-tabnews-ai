@@ -1,11 +1,11 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { useData } from '@/components/DataProvider';
-import { podeCriarItem, podeGerenciarSecao } from '@/lib/permissoes';
-import { PAPEIS, PRIORIDADES, lastColumnId } from '@/lib/store';
+import { descendentes, podeCriarItem } from '@/lib/permissoes';
+import { PAPEIS, PRIORIDADES, caminhoTexto, countsUnidade, filhosDe, lastColumnId } from '@/lib/store';
 import { formatDate, safeColor, todayISO } from '@/lib/utils';
-import { SecaoFormModal } from './SecoesView';
 import { MissaoFormModal } from './MissoesView';
 
 function StatCard({ label, value, hint }: { label: string; value: number; hint: string }) {
@@ -19,21 +19,19 @@ function StatCard({ label, value, hint }: { label: string; value: number; hint: 
 }
 
 export default function InicioView() {
-  const { dados, usuario } = useData();
-  const [secaoForm, setSecaoForm] = useState(false);
+  const { dados, usuario, arvore } = useData();
   const [missaoForm, setMissaoForm] = useState(false);
 
   const ultimaColuna = lastColumnId(dados);
   const abertas = dados.missoes.filter((missao) => missao.colunaId !== ultimaColuna).length;
   const concluidas = dados.missoes.filter((missao) => missao.colunaId === ultimaColuna).length;
   const hoje = todayISO();
-  const divisao = dados.divisoes.find((item) => item.id === usuario.divisaoId);
-  const secao = dados.secoes.find((item) => item.id === usuario.secaoId);
-  const pendente = usuario.papel !== 'admin' && !usuario.divisaoId;
-  const podeCriarSecao = dados.divisoes.some((item) => podeGerenciarSecao(usuario, item.id));
+  const atrasadas = dados.missoes.filter(
+    (missao) => missao.prazo && missao.prazo < hoje && missao.colunaId !== ultimaColuna
+  ).length;
   const podeCriarMissao =
-    dados.secoes.some((item) => podeCriarItem(usuario, { divisaoId: item.divisaoId, secaoId: item.id })) ||
-    dados.divisoes.some((item) => podeCriarItem(usuario, { divisaoId: item.id, secaoId: '' }));
+    dados.unidades.some((unidade) => podeCriarItem(usuario, arvore, unidade.id)) ||
+    podeCriarItem(usuario, arvore, null);
 
   const comPrazo = dados.missoes
     .filter((missao) => missao.prazo)
@@ -45,6 +43,8 @@ export default function InicioView() {
     return Math.max(max, total);
   }, 0);
 
+  const unidades = filhosDe(dados.unidades, usuario.unidadeId);
+
   const dataHoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
@@ -52,19 +52,15 @@ export default function InicioView() {
       <div className="page-head">
         <div>
           <h2>Olá, {usuario.nome || 'usuário'}</h2>
-          <p>{dataHoje} · visão geral das operações de TI</p>
+          <p>
+            {dataHoje} · {dados.empresa ? dados.empresa.nome : 'Gestão integrada'}
+          </p>
           <div className="badges">
             <span className={'badge badge-' + usuario.papel}>{PAPEIS[usuario.papel]}</span>
-            {divisao ? <span className="badge">{divisao.nome}</span> : null}
-            {secao ? <span className="badge">{secao.nome}</span> : null}
+            <span className="badge">{caminhoTexto(dados.unidades, usuario.unidadeId)}</span>
           </div>
         </div>
         <div className="page-actions">
-          {podeCriarSecao ? (
-            <button className="btn" type="button" onClick={() => setSecaoForm(true)}>
-              Nova seção
-            </button>
-          ) : null}
           {podeCriarMissao ? (
             <button className="btn btn-primary" type="button" onClick={() => setMissaoForm(true)}>
               Nova missão
@@ -72,20 +68,52 @@ export default function InicioView() {
           ) : null}
         </div>
       </div>
-      {pendente ? (
+      {usuario.unidadeId ? null : (
         <div className="notice" role="status">
           <div>
-            <strong>Conta pendente</strong>
-            Sua conta aguarda atribuição a uma divisão e seção. Fale com um gestor ou administrador.
+            <strong>Sem unidade</strong>
+            Sua conta ainda não está em uma unidade. Você enxerga os itens de toda a empresa; peça a um admin ou
+            chefe para vincular você a uma unidade.
           </div>
         </div>
-      ) : null}
+      )}
       <div className="grid grid-stats">
-        <StatCard label="Seções" value={dados.secoes.length} hint="áreas de TI cadastradas" />
         <StatCard label="Missões abertas" value={abertas} hint="fora da última coluna" />
         <StatCard label="Missões concluídas" value={concluidas} hint="na última coluna" />
+        <StatCard label="Missões atrasadas" value={atrasadas} hint="prazo vencido e em aberto" />
         <StatCard label="Páginas na wiki" value={dados.wiki.length} hint="documentação interna" />
         <StatCard label="Scripts" value={dados.scripts.length} hint="automações disponíveis" />
+      </div>
+      <div className="section-title">
+        <h3>Estrutura</h3>
+        <Link className="btn btn-sm btn-ghost" href="/estrutura">
+          Ver estrutura
+        </Link>
+      </div>
+      <div className="card list" id="inicio-estrutura">
+        {unidades.length ? (
+          unidades.map((unidade) => {
+            const counts = countsUnidade(dados, descendentes(arvore, unidade.id));
+            return (
+              <div className="list-item" key={unidade.id}>
+                <span className="dot" style={{ background: safeColor(unidade.cor) }} />
+                <span className="grow">
+                  <strong>{unidade.nome}</strong>
+                  <small>{unidade.tipo}</small>
+                </span>
+                <span className="badge">{counts.missoes} missões</span>
+                <span className="badge">{counts.wiki} wiki</span>
+                <span className="badge">{counts.scripts} scripts</span>
+              </div>
+            );
+          })
+        ) : (
+          <p className="empty">
+            {usuario.unidadeId
+              ? 'Sua unidade não tem subunidades.'
+              : 'Nenhuma unidade de nível mais alto cadastrada.'}
+          </p>
+        )}
       </div>
       <div className="section-title">
         <h3>Missões por coluna</h3>
@@ -121,13 +149,13 @@ export default function InicioView() {
         {comPrazo.length ? (
           comPrazo.map((missao) => {
             const atrasada = missao.prazo < hoje && missao.colunaId !== ultimaColuna;
-            const secaoMissao = dados.secoes.find((item) => item.id === missao.secaoId);
+            const unidadeMissao = dados.unidades.find((item) => item.id === missao.unidadeId);
             return (
               <div className="list-item" key={missao.id}>
                 <span className="grow">
                   <strong>{missao.titulo}</strong>
                   <small>
-                    {(secaoMissao ? secaoMissao.nome : 'Sem seção') +
+                    {(unidadeMissao ? unidadeMissao.nome : 'Toda a empresa') +
                       ' · ' +
                       (PRIORIDADES[missao.prioridade] || 'Média')}
                   </small>
@@ -141,7 +169,6 @@ export default function InicioView() {
           <p className="empty">Nenhuma missão com prazo definido.</p>
         )}
       </div>
-      {secaoForm ? <SecaoFormModal secao={null} onClose={() => setSecaoForm(false)} /> : null}
       {missaoForm ? <MissaoFormModal missao={null} onClose={() => setMissaoForm(false)} /> : null}
     </>
   );

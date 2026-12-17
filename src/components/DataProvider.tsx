@@ -10,38 +10,46 @@ import {
   useState,
   type ReactNode
 } from 'react';
+import { criarArvore, type ArvoreUnidades } from '@/lib/permissoes';
 import { reordenarMissao } from '@/lib/store';
 import type {
   DadosPainel,
   Papel,
   Prioridade,
-  SecaoCounts,
   Tema,
+  UnidadeCounts,
   Usuario,
   UsuarioSessao
 } from '@/lib/types';
 
 export const CHAVE_TEMA = 'manager:tema';
 
-export interface DivisaoInput {
+export interface EmpresaInput {
   nome: string;
   descricao?: string;
   cor?: string;
 }
 
-export interface SecaoInput {
-  divisaoId: string;
+export interface UnidadeInput {
+  paiId: string | null;
   nome: string;
+  tipo: string;
   descricao?: string;
-  responsavel?: string;
   cor?: string;
+}
+
+export interface UnidadePatch {
+  nome?: string;
+  tipo?: string;
+  descricao?: string;
+  cor?: string;
+  paiId?: string | null;
 }
 
 export interface MissaoInput {
   titulo: string;
   descricao?: string;
-  secaoId?: string;
-  divisaoId?: string;
+  unidadeId?: string;
   colunaId: string;
   prioridade?: Prioridade;
   responsavel?: string;
@@ -51,8 +59,7 @@ export interface MissaoInput {
 export interface WikiInput {
   titulo: string;
   conteudo?: string;
-  secaoId?: string;
-  divisaoId?: string;
+  unidadeId?: string;
 }
 
 export interface ScriptInput {
@@ -60,8 +67,7 @@ export interface ScriptInput {
   linguagem?: string;
   descricao?: string;
   codigo?: string;
-  secaoId?: string;
-  divisaoId?: string;
+  unidadeId?: string;
 }
 
 export interface PerfilInput {
@@ -76,24 +82,28 @@ export interface UsuarioInput {
   email: string;
   senha?: string;
   papel: Papel;
-  divisaoId?: string;
-  secaoId?: string;
+  unidadeId: string | null;
   cargo?: string;
   ativo?: boolean;
+}
+
+export interface UsuarioCriado {
+  id: string;
+  vinculado: boolean;
 }
 
 interface DataContextValue {
   dados: DadosPainel;
   usuario: UsuarioSessao;
+  arvore: ArvoreUnidades;
   tema: Tema;
   setTema: (tema: Tema) => void;
   recarregar: () => Promise<void>;
-  addDivisao: (input: DivisaoInput) => Promise<string>;
-  updateDivisao: (id: string, patch: Partial<DivisaoInput>) => Promise<void>;
-  removeDivisao: (id: string) => Promise<void>;
-  addSecao: (input: SecaoInput) => Promise<string>;
-  updateSecao: (id: string, patch: Partial<Omit<SecaoInput, 'divisaoId'>>) => Promise<void>;
-  removeSecao: (id: string) => Promise<SecaoCounts>;
+  criarEmpresa: (input: EmpresaInput) => Promise<string>;
+  updateEmpresa: (patch: Partial<EmpresaInput>) => Promise<void>;
+  addUnidade: (input: UnidadeInput) => Promise<string>;
+  updateUnidade: (id: string, patch: UnidadePatch) => Promise<void>;
+  removeUnidade: (id: string) => Promise<UnidadeCounts>;
   addColuna: (nome: string, cor: string) => Promise<string>;
   updateColuna: (id: string, patch: { nome?: string; cor?: string }) => Promise<void>;
   moveColuna: (id: string, direcao: number) => Promise<void>;
@@ -111,7 +121,7 @@ interface DataContextValue {
   updatePerfil: (patch: PerfilInput) => Promise<void>;
   alterarSenha: (senhaAtual: string, novaSenha: string) => Promise<void>;
   listarUsuarios: () => Promise<Usuario[]>;
-  criarUsuario: (input: UsuarioInput) => Promise<string>;
+  criarUsuario: (input: UsuarioInput) => Promise<UsuarioCriado>;
   atualizarUsuario: (id: string, patch: Partial<UsuarioInput>) => Promise<void>;
   removerUsuario: (id: string) => Promise<void>;
   sair: () => Promise<void>;
@@ -194,54 +204,43 @@ export function DataProvider({ usuarioInicial, children }: { usuarioInicial: Usu
     } catch {}
   }, []);
 
-  const addDivisao = useCallback(
-    async (input: DivisaoInput) => {
-      const criada = await api<{ id: string }>('POST', '/api/divisoes', input);
+  const criarEmpresa = useCallback(
+    async (input: EmpresaInput) => {
+      const criada = await api<{ id: string }>('POST', '/api/empresas', input);
       await recarregar();
       return criada.id;
     },
     [recarregar]
   );
 
-  const updateDivisao = useCallback(
-    async (id: string, patch: Partial<DivisaoInput>) => {
-      await api('PATCH', '/api/divisoes/' + id, patch);
+  const updateEmpresa = useCallback(
+    async (patch: Partial<EmpresaInput>) => {
+      await api('PATCH', '/api/empresa', patch);
       await recarregar();
     },
     [recarregar]
   );
 
-  const removeDivisao = useCallback(
-    async (id: string) => {
-      await api('DELETE', '/api/divisoes/' + id);
-      await recarregar();
-    },
-    [recarregar]
-  );
-
-  const addSecao = useCallback(
-    async (input: SecaoInput) => {
-      const criada = await api<{ id: string }>('POST', '/api/secoes', input);
+  const addUnidade = useCallback(
+    async (input: UnidadeInput) => {
+      const criada = await api<{ id: string }>('POST', '/api/unidades', input);
       await recarregar();
       return criada.id;
     },
     [recarregar]
   );
 
-  const updateSecao = useCallback(
-    async (id: string, patch: Partial<Omit<SecaoInput, 'divisaoId'>>) => {
-      await api('PATCH', '/api/secoes/' + id, patch);
+  const updateUnidade = useCallback(
+    async (id: string, patch: UnidadePatch) => {
+      await api('PATCH', '/api/unidades/' + id, patch);
       await recarregar();
     },
     [recarregar]
   );
 
-  const removeSecao = useCallback(
+  const removeUnidade = useCallback(
     async (id: string) => {
-      const resultado = await api<{ missoes: number; wiki: number; scripts: number }>(
-        'DELETE',
-        '/api/secoes/' + id
-      );
+      const resultado = await api<UnidadeCounts>('DELETE', '/api/unidades/' + id);
       await recarregar();
       return { missoes: resultado.missoes, wiki: resultado.wiki, scripts: resultado.scripts };
     },
@@ -390,8 +389,8 @@ export function DataProvider({ usuarioInicial, children }: { usuarioInicial: Usu
   }, []);
 
   const criarUsuario = useCallback(async (input: UsuarioInput) => {
-    const criado = await api<{ id: string }>('POST', '/api/usuarios', input);
-    return criado.id;
+    const criado = await api<UsuarioCriado>('POST', '/api/usuarios', input);
+    return { id: criado.id, vinculado: Boolean(criado.vinculado) };
   }, []);
 
   const atualizarUsuario = useCallback(async (id: string, patch: Partial<UsuarioInput>) => {
@@ -406,20 +405,22 @@ export function DataProvider({ usuarioInicial, children }: { usuarioInicial: Usu
     await api('POST', '/api/auth/logout');
   }, []);
 
+  const arvore = useMemo(() => criarArvore(dados ? dados.unidades : []), [dados]);
+
   const valor = useMemo<DataContextValue | null>(() => {
     if (!dados) return null;
     return {
       dados,
       usuario,
+      arvore,
       tema,
       setTema,
       recarregar,
-      addDivisao,
-      updateDivisao,
-      removeDivisao,
-      addSecao,
-      updateSecao,
-      removeSecao,
+      criarEmpresa,
+      updateEmpresa,
+      addUnidade,
+      updateUnidade,
+      removeUnidade,
       addColuna,
       updateColuna,
       moveColuna,
@@ -445,15 +446,15 @@ export function DataProvider({ usuarioInicial, children }: { usuarioInicial: Usu
   }, [
     dados,
     usuario,
+    arvore,
     tema,
     setTema,
     recarregar,
-    addDivisao,
-    updateDivisao,
-    removeDivisao,
-    addSecao,
-    updateSecao,
-    removeSecao,
+    criarEmpresa,
+    updateEmpresa,
+    addUnidade,
+    updateUnidade,
+    removeUnidade,
     addColuna,
     updateColuna,
     moveColuna,

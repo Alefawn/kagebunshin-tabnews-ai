@@ -1,9 +1,12 @@
 'use client';
 
+import { useState } from 'react';
 import { useData } from '@/components/DataProvider';
 import { useUI } from '@/components/UIProvider';
+import { podeGerenciarEmpresa } from '@/lib/permissoes';
 import { PAPEIS } from '@/lib/store';
 import type { Tema } from '@/lib/types';
+import { mensagemErro, safeColor } from '@/lib/utils';
 
 const VERSAO = '1.0.0';
 
@@ -14,8 +17,31 @@ const TEMAS: { valor: Tema; rotulo: string }[] = [
 ];
 
 export default function ConfiguracoesView() {
-  const { dados, usuario, tema, setTema } = useData();
+  const { dados, usuario, tema, setTema, updateEmpresa } = useData();
   const { toast } = useUI();
+  const empresa = dados.empresa;
+  const [nomeEmpresa, setNomeEmpresa] = useState(empresa ? empresa.nome : '');
+  const [descricaoEmpresa, setDescricaoEmpresa] = useState(empresa ? empresa.descricao : '');
+  const [corEmpresa, setCorEmpresa] = useState(safeColor(empresa ? empresa.cor : '#2563eb'));
+  const [salvandoEmpresa, setSalvandoEmpresa] = useState(false);
+  const gerenciaEmpresa = podeGerenciarEmpresa(usuario);
+
+  const salvarEmpresa = async () => {
+    const valorNome = nomeEmpresa.trim();
+    if (!valorNome) {
+      toast('Informe o nome da empresa.', 'error');
+      return;
+    }
+    setSalvandoEmpresa(true);
+    try {
+      await updateEmpresa({ nome: valorNome, descricao: descricaoEmpresa.trim(), cor: corEmpresa });
+      toast('Empresa atualizada.');
+    } catch (erro) {
+      toast(mensagemErro(erro), 'error');
+    } finally {
+      setSalvandoEmpresa(false);
+    }
+  };
 
   const exportar = () => {
     const conteudo = JSON.stringify(dados, null, 2);
@@ -44,6 +70,50 @@ export default function ConfiguracoesView() {
         </div>
       </div>
       <div className="settings-grid">
+        {gerenciaEmpresa ? (
+          <div className="card settings-card" id="config-empresa">
+            <h3>Empresa</h3>
+            <p>Nome, descrição e cor usados no organograma e na barra lateral.</p>
+            <div className="form-grid">
+              <div className="field span-2">
+                <label htmlFor="config-empresa-nome">Nome *</label>
+                <input
+                  className="input"
+                  id="config-empresa-nome"
+                  type="text"
+                  maxLength={120}
+                  value={nomeEmpresa}
+                  onChange={(event) => setNomeEmpresa(event.target.value)}
+                />
+              </div>
+              <div className="field span-2">
+                <label htmlFor="config-empresa-descricao">Descrição</label>
+                <textarea
+                  className="textarea"
+                  id="config-empresa-descricao"
+                  maxLength={240}
+                  value={descricaoEmpresa}
+                  onChange={(event) => setDescricaoEmpresa(event.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="config-empresa-cor">Cor</label>
+                <input
+                  className="color-input"
+                  id="config-empresa-cor"
+                  type="color"
+                  value={corEmpresa}
+                  onChange={(event) => setCorEmpresa(event.target.value)}
+                />
+              </div>
+            </div>
+            <div className="settings-row">
+              <button className="btn btn-primary" type="button" onClick={salvarEmpresa} disabled={salvandoEmpresa}>
+                Salvar empresa
+              </button>
+            </div>
+          </div>
+        ) : null}
         <div className="card settings-card">
           <h3>Aparência</h3>
           <p>Escolha o tema da interface. A preferência fica salva neste navegador.</p>
@@ -66,7 +136,7 @@ export default function ConfiguracoesView() {
         </div>
         <div className="card settings-card">
           <h3>Dados</h3>
-          <p>Baixe um JSON com as divisões, seções, missões, páginas e scripts que você enxerga.</p>
+          <p>Baixe um JSON com as unidades, pessoas, missões, páginas e scripts que você enxerga.</p>
           <div className="settings-row">
             <button className="btn" type="button" onClick={exportar}>
               Exportar dados visíveis (JSON)
@@ -86,12 +156,12 @@ export default function ConfiguracoesView() {
           {usuario.papel === 'admin' ? (
             <>
               <div className="kv">
-                <span>Divisões</span>
-                <strong>{dados.divisoes.length}</strong>
+                <span>Unidades</span>
+                <strong>{dados.unidades.length}</strong>
               </div>
               <div className="kv">
-                <span>Seções</span>
-                <strong>{dados.secoes.length}</strong>
+                <span>Pessoas</span>
+                <strong>{dados.pessoas.length}</strong>
               </div>
               <div className="kv">
                 <span>Missões</span>

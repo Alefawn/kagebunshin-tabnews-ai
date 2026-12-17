@@ -1,96 +1,74 @@
 import { papeisAtribuiveis, podeEditarUsuario } from '@/lib/permissoes';
 import { query } from '@/lib/server/db';
-import { erro, exigirUsuario, json, lerJson, verificarOrigem } from '@/lib/server/http';
+import { adminsAtivosExceto, carregarArvore, exigirMembro, texto, UUID } from '@/lib/server/escopo';
+import { erro, json, lerJson, verificarOrigem } from '@/lib/server/http';
 import { hashSenha } from '@/lib/server/senha';
 import type { Papel } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function texto(valor: unknown): string {
-  return typeof valor === 'string' ? valor.trim() : '';
-}
 
 interface LinhaAlvo {
   id: string;
   papel: Papel;
-  divisao_id: string | null;
-  secao_id: string | null;
+  unidade_id: string | null;
   ativo: boolean;
 }
 
-async function carregar(id: string): Promise<LinhaAlvo | null> {
-  const linhas = await query<LinhaAlvo>('SELECT id, papel, divisao_id, secao_id, ativo FROM usuarios WHERE id = $1', [id]);
+async function carregar(empresaId: string, id: string): Promise<LinhaAlvo | null> {
+  const linhas = await query<LinhaAlvo>(
+    'SELECT id, papel, unidade_id, ativo FROM usuarios WHERE id = $1 AND empresa_id = $2',
+    [id, empresaId]
+  );
   return linhas[0] || null;
-}
-
-async function secaoDaDivisao(secaoId: string, divisaoId: string): Promise<boolean> {
-  const secoes = await query<{ id: string; divisao_id: string }>('SELECT id, divisao_id FROM secoes WHERE id = $1', [
-    secaoId
-  ]);
-  return Boolean(secoes[0]) && secoes[0].divisao_id === divisaoId;
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!verificarOrigem(request)) return erro('Origem não permitida.', 403);
-  const usuario = await exigirUsuario();
-  if (usuario instanceof Response) return usuario;
+  const membro = await exigirMembro();
+  if (membro instanceof Response) return membro;
 
   const { id } = await params;
   if (!UUID.test(id)) return erro('Usuário inválido.', 400);
 
-  const alvo = await carregar(id);
+  const alvo = await carregar(membro.empresaId, id);
   if (!alvo) return erro('Usuário não encontrado.', 404);
-  if (!podeEditarUsuario(usuario, { id: alvo.id, papel: alvo.papel, divisaoId: alvo.divisao_id })) {
+
+  const arvore = await carregarArvore(membro.empresaId);
+  if (!podeEditarUsuario(membro.usuario, arvore, { id: alvo.id, papel: alvo.papel, unidadeId: alvo.unidade_id })) {
     return erro('Sem permissão para editar este usuário.', 403);
   }
 
   const corpo = await lerJson(request);
 
   const papelFinal = (corpo.papel === undefined ? alvo.papel : texto(corpo.papel)) as Papel;
-  if (alvo.papel === 'admin') {
-    if (papelFinal !== 'admin') return erro('O administrador não pode ser rebaixado.', 403);
-  } else if (!papeisAtribuiveis(usuario).includes(papelFinal)) {
+
+  let unidadeId = alvo.unidade_id;
+  if (corpo.unidadeId !== undefined) {
+    const unidadeInformada = texto(corpo.unidadeId);
+    if (unidadeInformada) {
+      if (!UUID.test(unidadeInformada)) return erro('Unidade inválida.', 400);
+      const unidades = await query('SELECT id FROM unidades WHERE id = $1 AND empresa_id = $2', [
+        unidadeInformada,
+        membro.empresaId
+      ]);
+      if (!unidades.length) return erro('Unidade não encontrada.', 404);
+      unidadeId = unidadeInformada;
+    } else {
+      unidadeId = null;
+    }
+  }
+
+  if (!papeisAtribuiveis(membro.usuario, arvore, unidadeId).includes(papelFinal)) {
     return erro('Papel não permitido.', 403);
   }
 
-  let ativo = alvo.ativo;
-  if (corpo.ativo !== undefined) {
-    ativo = Boolean(corpo.ativo);
-    if (alvo.papel === 'admin' && !ativo) return erro('O administrador não pode ser desativado.', 403);
-  }
+  const ativo = corpo.ativo === undefined ? alvo.ativo : Boolean(corpo.ativo);
 
-  let divisaoId = alvo.divisao_id;
-  let secaoId = alvo.secao_id;
-
-  if (papelFinal === 'admin') {
-    divisaoId = null;
-    secaoId = null;
-  } else if (usuario.papel === 'gestor') {
-    if (!usuario.divisaoId) return erro('Gestor sem divisão não pode editar usuários.', 403);
-    divisaoId = usuario.divisaoId;
-    const secaoInformada = corpo.secaoId === undefined ? alvo.secao_id || '' : texto(corpo.secaoId);
-    if (!UUID.test(secaoInformada)) return erro('Informe a seção do usuário.', 400);
-    if (!(await secaoDaDivisao(secaoInformada, divisaoId))) return erro('A seção não pertence à sua divisão.', 403);
-    secaoId = secaoInformada;
-  } else if (papelFinal === 'gestor') {
-    const divisaoInformada = corpo.divisaoId === undefined ? alvo.divisao_id || '' : texto(corpo.divisaoId);
-    if (!UUID.test(divisaoInformada)) return erro('Informe a divisão do gestor.', 400);
-    const divisoes = await query('SELECT id FROM divisoes WHERE id = $1', [divisaoInformada]);
-    if (!divisoes.length) return erro('Divisão não encontrada.', 404);
-    divisaoId = divisaoInformada;
-    secaoId = null;
-  } else {
-    const secaoInformada = corpo.secaoId === undefined ? alvo.secao_id || '' : texto(corpo.secaoId);
-    if (!UUID.test(secaoInformada)) return erro('Informe a seção do usuário.', 400);
-    const secoes = await query<{ id: string; divisao_id: string }>('SELECT id, divisao_id FROM secoes WHERE id = $1', [
-      secaoInformada
-    ]);
-    if (!secoes.length) return erro('Seção não encontrada.', 404);
-    divisaoId = secoes[0].divisao_id;
-    secaoId = secoes[0].id;
+  if (alvo.papel === 'admin' && (papelFinal !== 'admin' || !ativo)) {
+    const outros = await adminsAtivosExceto(membro.empresaId, alvo.id);
+    if (outros === 0) return erro('A empresa precisa de pelo menos um admin ativo.', 409);
   }
 
   const nome = corpo.nome === undefined ? null : texto(corpo.nome);
@@ -117,12 +95,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
             email = COALESCE($3, email),
             senha_hash = COALESCE($4, senha_hash),
             papel = $5,
-            divisao_id = $6,
-            secao_id = $7,
-            cargo = COALESCE($8, cargo),
-            telefone = COALESCE($9, telefone),
-            bio = COALESCE($10, bio),
-            ativo = $11
+            unidade_id = $6,
+            cargo = COALESCE($7, cargo),
+            telefone = COALESCE($8, telefone),
+            bio = COALESCE($9, bio),
+            ativo = $10
       WHERE id = $1`,
     [
       id,
@@ -130,8 +107,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       email,
       senhaHash,
       papelFinal,
-      divisaoId,
-      secaoId,
+      unidadeId,
       corpo.cargo === undefined ? null : texto(corpo.cargo),
       corpo.telefone === undefined ? null : texto(corpo.telefone),
       corpo.bio === undefined ? null : texto(corpo.bio),
@@ -144,18 +120,24 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!verificarOrigem(request)) return erro('Origem não permitida.', 403);
-  const usuario = await exigirUsuario();
-  if (usuario instanceof Response) return usuario;
+  const membro = await exigirMembro();
+  if (membro instanceof Response) return membro;
 
   const { id } = await params;
   if (!UUID.test(id)) return erro('Usuário inválido.', 400);
 
-  const alvo = await carregar(id);
+  const alvo = await carregar(membro.empresaId, id);
   if (!alvo) return erro('Usuário não encontrado.', 404);
-  if (alvo.papel === 'admin') return erro('O administrador não pode ser excluído.', 403);
-  if (alvo.id === usuario.id) return erro('Você não pode excluir a própria conta.', 403);
-  if (!podeEditarUsuario(usuario, { id: alvo.id, papel: alvo.papel, divisaoId: alvo.divisao_id })) {
+  if (alvo.id === membro.usuario.id) return erro('Você não pode excluir a própria conta.', 403);
+
+  const arvore = await carregarArvore(membro.empresaId);
+  if (!podeEditarUsuario(membro.usuario, arvore, { id: alvo.id, papel: alvo.papel, unidadeId: alvo.unidade_id })) {
     return erro('Sem permissão para excluir este usuário.', 403);
+  }
+
+  if (alvo.papel === 'admin') {
+    const outros = await adminsAtivosExceto(membro.empresaId, alvo.id);
+    if (outros === 0) return erro('A empresa precisa de pelo menos um admin ativo.', 409);
   }
 
   await query('DELETE FROM usuarios WHERE id = $1', [id]);

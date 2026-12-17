@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import { useData } from '@/components/DataProvider';
 import { Modal, useUI } from '@/components/UIProvider';
+import UnidadeSelect from '@/components/UnidadeSelect';
 import { renderMarkdown } from '@/lib/markdown';
-import { podeCriarItem, podeEditarItem, podeExcluirItem } from '@/lib/permissoes';
-import { secaoNome } from '@/lib/store';
+import { descendentes, podeCriarItem, podeEditarItem, podeExcluirItem } from '@/lib/permissoes';
+import { ROTULO_GERAL, opcoesUnidades, unidadeNome } from '@/lib/store';
 import type { WikiPage } from '@/lib/types';
 import { formatDate, mensagemErro, safeColor } from '@/lib/utils';
 
@@ -16,30 +17,22 @@ function WikiFormModal({
   pagina?: WikiPage | null;
   onClose: (id?: string) => void;
 }) {
-  const { dados, usuario, addWiki, updateWiki } = useData();
+  const { dados, usuario, arvore, addWiki, updateWiki } = useData();
   const { toast } = useUI();
   const edicao = Boolean(pagina);
 
-  const opcoesSecao = dados.secoes.filter((item) =>
-    podeCriarItem(usuario, { divisaoId: item.divisaoId, secaoId: item.id })
-  );
-  const secaoAtual =
-    pagina && pagina.secaoId && !opcoesSecao.some((item) => item.id === pagina.secaoId)
-      ? dados.secoes.find((item) => item.id === pagina.secaoId)
-      : undefined;
-  const secoes = secaoAtual ? [secaoAtual, ...opcoesSecao] : opcoesSecao;
-  const divisoesSemSecao = dados.divisoes.filter((item) =>
-    podeCriarItem(usuario, { divisaoId: item.id, secaoId: '' })
-  );
-  const permiteSemSecao = divisoesSemSecao.length > 0;
+  const permiteUnidade = (id: string) => podeCriarItem(usuario, arvore, id);
+  const permiteGeral = podeCriarItem(usuario, arvore, null);
+  const primeiraPermitida = opcoesUnidades(dados.unidades).find((opcao) => permiteUnidade(opcao.unidade.id));
+  const unidadePadrao =
+    usuario.unidadeId && permiteUnidade(usuario.unidadeId)
+      ? usuario.unidadeId
+      : primeiraPermitida
+        ? primeiraPermitida.unidade.id
+        : '';
 
   const [titulo, setTitulo] = useState(pagina ? pagina.titulo : '');
-  const [secaoId, setSecaoId] = useState(
-    pagina ? pagina.secaoId : permiteSemSecao ? '' : secoes[0] ? secoes[0].id : ''
-  );
-  const [divisaoId, setDivisaoId] = useState(
-    pagina ? pagina.divisaoId : usuario.divisaoId || (divisoesSemSecao[0] ? divisoesSemSecao[0].id : '')
-  );
+  const [unidadeId, setUnidadeId] = useState(pagina ? pagina.unidadeId : unidadePadrao);
   const [conteudo, setConteudo] = useState(pagina ? pagina.conteudo : '');
   const [salvando, setSalvando] = useState(false);
 
@@ -51,7 +44,7 @@ function WikiFormModal({
     }
     setSalvando(true);
     try {
-      const dadosPagina = { titulo: valorTitulo, secaoId, divisaoId: secaoId ? undefined : divisaoId, conteudo };
+      const dadosPagina = { titulo: valorTitulo, unidadeId, conteudo };
       if (pagina) {
         await updateWiki(pagina.id, dadosPagina);
         toast('Página atualizada.');
@@ -98,38 +91,15 @@ function WikiFormModal({
           />
         </div>
         <div className="field">
-          <label htmlFor="wiki-secao">Seção</label>
-          <select
-            className="select"
-            id="wiki-secao"
-            value={secaoId}
-            onChange={(event) => setSecaoId(event.target.value)}
-          >
-            {permiteSemSecao ? <option value="">Sem seção</option> : null}
-            {secoes.map((secao) => (
-              <option value={secao.id} key={secao.id}>
-                {secao.nome}
-              </option>
-            ))}
-          </select>
+          <label htmlFor="wiki-unidade">Unidade</label>
+          <UnidadeSelect
+            id="wiki-unidade"
+            value={unidadeId}
+            onChange={setUnidadeId}
+            permitida={permiteUnidade}
+            opcaoVazia={permiteGeral ? ROTULO_GERAL : undefined}
+          />
         </div>
-        {permiteSemSecao && !secaoId ? (
-          <div className="field">
-            <label htmlFor="wiki-divisao">Divisão</label>
-            <select
-              className="select"
-              id="wiki-divisao"
-              value={divisaoId}
-              onChange={(event) => setDivisaoId(event.target.value)}
-            >
-              {divisoesSemSecao.map((divisao) => (
-                <option value={divisao.id} key={divisao.id}>
-                  {divisao.nome}
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : null}
         <div className="field span-2">
           <label htmlFor="wiki-conteudo">Conteúdo</label>
           <textarea
@@ -146,11 +116,12 @@ function WikiFormModal({
 }
 
 export default function WikiView() {
-  const { dados, usuario, removeWiki } = useData();
+  const { dados, usuario, arvore, removeWiki } = useData();
   const { toast, confirm } = useUI();
   const [selecionada, setSelecionada] = useState('');
   const [busca, setBusca] = useState('');
-  const [filtroSecao, setFiltroSecao] = useState('');
+  const [filtroUnidade, setFiltroUnidade] = useState('');
+  const [incluirSubunidades, setIncluirSubunidades] = useState(true);
   const [formulario, setFormulario] = useState<{ pagina: WikiPage | null } | null>(null);
 
   const paginas = dados.wiki;
@@ -158,11 +129,16 @@ export default function WikiView() {
   const ativaId = atual ? atual.id : '';
   const termo = busca.trim().toLowerCase();
   const podeCriar =
-    dados.secoes.some((secao) => podeCriarItem(usuario, { divisaoId: secao.divisaoId, secaoId: secao.id })) ||
-    dados.divisoes.some((divisao) => podeCriarItem(usuario, { divisaoId: divisao.id, secaoId: '' }));
+    dados.unidades.some((unidade) => podeCriarItem(usuario, arvore, unidade.id)) ||
+    podeCriarItem(usuario, arvore, null);
+  const alcance = filtroUnidade
+    ? incluirSubunidades
+      ? descendentes(arvore, filtroUnidade)
+      : new Set([filtroUnidade])
+    : null;
 
   const lista = paginas.filter((pagina) => {
-    if (filtroSecao && pagina.secaoId !== filtroSecao) return false;
+    if (alcance && !alcance.has(pagina.unidadeId)) return false;
     if (termo && pagina.titulo.toLowerCase().indexOf(termo) === -1) return false;
     return true;
   });
@@ -184,9 +160,9 @@ export default function WikiView() {
     }
   };
 
-  const secao = atual ? dados.secoes.find((item) => item.id === atual.secaoId) : undefined;
-  const editavel = atual ? podeEditarItem(usuario, atual) : false;
-  const excluivel = atual ? podeExcluirItem(usuario, atual) : false;
+  const unidade = atual ? dados.unidades.find((item) => item.id === atual.unidadeId) : undefined;
+  const editavel = atual ? podeEditarItem(usuario, arvore, atual.unidadeId || null) : false;
+  const excluivel = atual ? podeExcluirItem(usuario, arvore, atual.unidadeId || null) : false;
 
   return (
     <>
@@ -220,21 +196,25 @@ export default function WikiView() {
           </div>
           <div className="field">
             <label className="visually-hidden" htmlFor="wiki-filtro">
-              Filtrar por seção
+              Filtrar por unidade
             </label>
-            <select
-              className="select"
+            <UnidadeSelect
               id="wiki-filtro"
-              value={filtroSecao}
-              onChange={(event) => setFiltroSecao(event.target.value)}
-            >
-              <option value="">Todas as seções</option>
-              {dados.secoes.map((item) => (
-                <option value={item.id} key={item.id}>
-                  {item.nome}
-                </option>
-              ))}
-            </select>
+              value={filtroUnidade}
+              onChange={setFiltroUnidade}
+              opcaoVazia="Todas as unidades"
+            />
+          </div>
+          <div className="field">
+            <label className="check" htmlFor="wiki-subunidades">
+              <input
+                id="wiki-subunidades"
+                type="checkbox"
+                checked={incluirSubunidades}
+                onChange={(event) => setIncluirSubunidades(event.target.checked)}
+              />
+              Incluir subunidades
+            </label>
           </div>
           <div className="wiki-items" id="wiki-items">
             {lista.length ? (
@@ -247,7 +227,7 @@ export default function WikiView() {
                   onClick={() => setSelecionada(pagina.id)}
                 >
                   <strong>{pagina.titulo}</strong>
-                  <small>{secaoNome(dados, pagina.secaoId) || 'Sem seção'}</small>
+                  <small>{unidadeNome(dados, pagina.unidadeId || null)}</small>
                 </button>
               ))
             ) : (
@@ -262,15 +242,15 @@ export default function WikiView() {
                 <div>
                   <h2>{atual.titulo}</h2>
                   <div className="meta">
-                    {secao ? (
+                    {unidade ? (
                       <span
                         className="badge"
-                        style={{ background: safeColor(secao.cor) + '22', color: safeColor(secao.cor) }}
+                        style={{ background: safeColor(unidade.cor) + '22', color: safeColor(unidade.cor) }}
                       >
-                        {secao.nome}
+                        {unidadeNome(dados, atual.unidadeId || null)}
                       </span>
                     ) : (
-                      <span className="badge">Sem seção</span>
+                      <span className="badge">{ROTULO_GERAL}</span>
                     )}
                     <span>Atualizado em {formatDate(atual.atualizadoEm)}</span>
                   </div>

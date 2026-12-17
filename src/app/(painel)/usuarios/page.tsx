@@ -1,10 +1,15 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import UsuariosView from '@/components/views/UsuariosView';
 
 export const metadata: Metadata = {
-  title: 'Usuários'
+  title: 'Pessoas'
 };
 
 export default function UsuariosPage() {
-  return <UsuariosView />;
+  return (
+    <Suspense fallback={<p className="empty">Carregando...</p>}>
+      <UsuariosView />
+    </Suspense>
+  );
 }

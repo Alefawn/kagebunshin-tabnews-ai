@@ -19,8 +19,8 @@ interface Recurso {
 
 const RECURSOS: Recurso[] = [
   {
-    titulo: 'Divisões e seções',
-    texto: 'Separe a empresa em divisões e organize cada uma em seções, com cor, responsável e contagem de itens.',
+    titulo: 'Estrutura organizacional',
+    texto: 'Monte a empresa em unidades e subunidades, sem limite de níveis, com cor, tipo e contagem de itens.',
     icone: (
       <>
         <path d="M12 3 3 8l9 5 9-5-9-5Z" />
@@ -51,7 +51,7 @@ const RECURSOS: Recurso[] = [
   },
   {
     titulo: 'Scripts e automações',
-    texto: 'Biblioteca de scripts por linguagem e seção, com cópia do código em um clique.',
+    texto: 'Biblioteca de scripts por linguagem e unidade, com cópia do código em um clique.',
     icone: (
       <>
         <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -62,7 +62,7 @@ const RECURSOS: Recurso[] = [
   },
   {
     titulo: 'Perfis e permissões',
-    texto: 'Admin, Gestor e Usuário: cada papel enxerga e altera apenas o que lhe cabe.',
+    texto: 'Admin, Chefe, Líder e Usuário: cada papel enxerga e altera apenas o que lhe cabe.',
     icone: (
       <>
         <circle cx="9" cy="8" r="3" />
@@ -87,15 +87,15 @@ const RECURSOS: Recurso[] = [
 const PASSOS = [
   {
     nome: 'Admin',
-    texto: 'Cria divisões, colunas e usuários, e enxerga todas as divisões do painel.'
+    texto: 'Cria a estrutura da empresa, colunas e pessoas, e enxerga todas as unidades do painel.'
   },
   {
-    nome: 'Gestor',
-    texto: 'Cuida de uma divisão: seções, itens e usuários da própria equipe.'
+    nome: 'Chefe',
+    texto: 'Cuida de uma unidade e das subordinadas: estrutura, itens e pessoas da própria equipe.'
   },
   {
     nome: 'Usuário',
-    texto: 'Trabalha nas missões, páginas e scripts da sua seção.'
+    texto: 'Trabalha nas missões, páginas e scripts da sua unidade.'
   }
 ];
 
@@ -290,7 +290,7 @@ export default async function HomePage() {
           <div className="reveal">
             <h2 id="landing-recursos">Tudo o que sua equipe precisa</h2>
             <p className="landing-lead">
-              Divisões, missões, documentação e permissões no mesmo painel, sem depender de ferramentas soltas.
+              Estrutura, missões, documentação e permissões no mesmo painel, sem depender de ferramentas soltas.
             </p>
           </div>
           <div className="landing-recursos reveal">
@@ -329,7 +329,7 @@ export default async function HomePage() {
         <section className="landing-final">
           <div className="landing-final-inner reveal">
             <h2>Pronto para organizar sua empresa?</h2>
-            <p>Crie a sua conta e comece pelas divisões que já existem na sua rotina.</p>
+            <p>Crie a sua conta e comece pelas unidades que já existem na sua rotina.</p>
             <div className="landing-cta landing-cta-final">
               {logado ? (
                 <Link className="btn btn-primary" href="/inicio">
@@ -352,7 +352,7 @@ export default async function HomePage() {
 
       <footer className="landing-foot">
         <span>Manager · Gestão integrada</span>
-        <span>Divisões, seções, missões, wiki e scripts.</span>
+        <span>Unidades, missões, wiki e scripts.</span>
       </footer>
     </div>
   );

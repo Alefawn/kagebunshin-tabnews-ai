@@ -4,8 +4,9 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useData } from '@/components/DataProvider';
 import { Modal, useUI } from '@/components/UIProvider';
-import { podeCriarItem, podeEditarItem, podeExcluirItem, podeGerenciarColunas } from '@/lib/permissoes';
-import { PRIORIDADES, PRIORIDADE_VALORES, byOrdem, lastColumnId } from '@/lib/store';
+import UnidadeSelect from '@/components/UnidadeSelect';
+import { descendentes, podeCriarItem, podeEditarItem, podeExcluirItem, podeGerenciarColunas } from '@/lib/permissoes';
+import { PRIORIDADES, PRIORIDADE_VALORES, ROTULO_GERAL, byOrdem, lastColumnId, opcoesUnidades, unidadeNome } from '@/lib/store';
 import type { Coluna, Missao, Prioridade } from '@/lib/types';
 import { formatDate, mensagemErro, safeColor, todayISO } from '@/lib/utils';
 
@@ -18,34 +19,26 @@ export function MissaoFormModal({
   colunaId?: string;
   onClose: () => void;
 }) {
-  const { dados, usuario, addMissao, updateMissao, removeMissao } = useData();
+  const { dados, usuario, arvore, addMissao, updateMissao, removeMissao } = useData();
   const { toast, confirm } = useUI();
   const edicao = Boolean(missao);
-  const editavel = missao ? podeEditarItem(usuario, missao) : true;
-  const podeExcluir = missao ? podeExcluirItem(usuario, missao) : false;
+  const editavel = missao ? podeEditarItem(usuario, arvore, missao.unidadeId || null) : true;
+  const podeExcluir = missao ? podeExcluirItem(usuario, arvore, missao.unidadeId || null) : false;
   const colunaAtual = missao ? missao.colunaId : colunaId || (dados.colunas[0] ? dados.colunas[0].id : '');
 
-  const opcoesSecao = dados.secoes.filter((item) =>
-    podeCriarItem(usuario, { divisaoId: item.divisaoId, secaoId: item.id })
-  );
-  const secaoAtual =
-    missao && missao.secaoId && !opcoesSecao.some((item) => item.id === missao.secaoId)
-      ? dados.secoes.find((item) => item.id === missao.secaoId)
-      : undefined;
-  const secoes = secaoAtual ? [secaoAtual, ...opcoesSecao] : opcoesSecao;
-  const divisoesSemSecao = dados.divisoes.filter((item) =>
-    podeCriarItem(usuario, { divisaoId: item.id, secaoId: '' })
-  );
-  const permiteSemSecao = divisoesSemSecao.length > 0;
+  const permiteUnidade = (id: string) => podeCriarItem(usuario, arvore, id);
+  const permiteGeral = podeCriarItem(usuario, arvore, null);
+  const primeiraPermitida = opcoesUnidades(dados.unidades).find((opcao) => permiteUnidade(opcao.unidade.id));
+  const unidadePadrao =
+    usuario.unidadeId && permiteUnidade(usuario.unidadeId)
+      ? usuario.unidadeId
+      : primeiraPermitida
+        ? primeiraPermitida.unidade.id
+        : '';
 
   const [titulo, setTitulo] = useState(missao ? missao.titulo : '');
   const [descricao, setDescricao] = useState(missao ? missao.descricao : '');
-  const [secaoId, setSecaoId] = useState(
-    missao ? missao.secaoId : permiteSemSecao ? '' : secoes[0] ? secoes[0].id : ''
-  );
-  const [divisaoId, setDivisaoId] = useState(
-    missao ? missao.divisaoId : usuario.divisaoId || (divisoesSemSecao[0] ? divisoesSemSecao[0].id : '')
-  );
+  const [unidadeId, setUnidadeId] = useState(missao ? missao.unidadeId : unidadePadrao);
   const [coluna, setColuna] = useState(colunaAtual);
   const [prioridade, setPrioridade] = useState<Prioridade>(missao ? missao.prioridade : 'media');
   const [responsavel, setResponsavel] = useState(missao ? missao.responsavel : '');
@@ -63,8 +56,7 @@ export function MissaoFormModal({
       const dadosMissao = {
         titulo: valorTitulo,
         descricao: descricao.trim(),
-        secaoId,
-        divisaoId: secaoId ? undefined : divisaoId,
+        unidadeId,
         colunaId: coluna,
         prioridade,
         responsavel: responsavel.trim(),
@@ -157,40 +149,16 @@ export function MissaoFormModal({
           />
         </div>
         <div className="field">
-          <label htmlFor="missao-secao">Seção</label>
-          <select
-            className="select"
-            id="missao-secao"
-            value={secaoId}
+          <label htmlFor="missao-unidade">Unidade</label>
+          <UnidadeSelect
+            id="missao-unidade"
+            value={unidadeId}
+            onChange={setUnidadeId}
+            permitida={permiteUnidade}
+            opcaoVazia={permiteGeral ? ROTULO_GERAL : undefined}
             disabled={!editavel}
-            onChange={(event) => setSecaoId(event.target.value)}
-          >
-            {permiteSemSecao ? <option value="">Sem seção</option> : null}
-            {secoes.map((secao) => (
-              <option value={secao.id} key={secao.id}>
-                {secao.nome}
-              </option>
-            ))}
-          </select>
+          />
         </div>
-        {permiteSemSecao && !secaoId ? (
-          <div className="field">
-            <label htmlFor="missao-divisao">Divisão</label>
-            <select
-              className="select"
-              id="missao-divisao"
-              value={divisaoId}
-              disabled={!editavel}
-              onChange={(event) => setDivisaoId(event.target.value)}
-            >
-              {divisoesSemSecao.map((divisao) => (
-                <option value={divisao.id} key={divisao.id}>
-                  {divisao.nome}
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : null}
         <div className="field">
           <label htmlFor="missao-coluna">Coluna</label>
           <select
@@ -424,10 +392,11 @@ function NovaColunaModal({ onClose }: { onClose: () => void }) {
 
 export default function MissoesView() {
   const searchParams = useSearchParams();
-  const secaoParam = searchParams.get('secao') || '';
-  const { dados, usuario, moveColuna, removeColuna, moveMissao } = useData();
+  const unidadeParam = searchParams.get('unidade') || '';
+  const { dados, usuario, arvore, moveColuna, removeColuna, moveMissao } = useData();
   const { toast, confirm } = useUI();
-  const [filtroSecao, setFiltroSecao] = useState(secaoParam);
+  const [filtroUnidade, setFiltroUnidade] = useState(unidadeParam);
+  const [incluirSubunidades, setIncluirSubunidades] = useState(true);
   const [filtroPrioridade, setFiltroPrioridade] = useState('');
   const [busca, setBusca] = useState('');
   const [menuAberto, setMenuAberto] = useState<string | null>(null);
@@ -440,8 +409,8 @@ export default function MissoesView() {
   const ultimoDrag = useRef(0);
 
   useEffect(() => {
-    setFiltroSecao(secaoParam);
-  }, [secaoParam]);
+    setFiltroUnidade(unidadeParam);
+  }, [unidadeParam]);
 
   useEffect(() => {
     if (!menuAberto) return;
@@ -458,14 +427,19 @@ export default function MissoesView() {
   const ultimaColuna = lastColumnId(dados);
   const gerenciaColunas = podeGerenciarColunas(usuario);
   const podeCriarMissao =
-    dados.secoes.some((secao) => podeCriarItem(usuario, { divisaoId: secao.divisaoId, secaoId: secao.id })) ||
-    dados.divisoes.some((divisao) => podeCriarItem(usuario, { divisaoId: divisao.id, secaoId: '' }));
+    dados.unidades.some((unidade) => podeCriarItem(usuario, arvore, unidade.id)) ||
+    podeCriarItem(usuario, arvore, null);
+  const alcance = filtroUnidade
+    ? incluirSubunidades
+      ? descendentes(arvore, filtroUnidade)
+      : new Set([filtroUnidade])
+    : null;
 
   const missoesDaColuna = (colunaId: string) => {
     return dados.missoes
       .filter((missao) => {
         if (missao.colunaId !== colunaId) return false;
-        if (filtroSecao && missao.secaoId !== filtroSecao) return false;
+        if (alcance && !alcance.has(missao.unidadeId)) return false;
         if (filtroPrioridade && missao.prioridade !== filtroPrioridade) return false;
         if (termo) {
           const alvo = (missao.titulo + ' ' + missao.descricao + ' ' + missao.responsavel).toLowerCase();
@@ -564,10 +538,10 @@ export default function MissoesView() {
   };
 
   const renderCard = (missao: Missao) => {
-    const secao = dados.secoes.find((item) => item.id === missao.secaoId);
+    const unidade = dados.unidades.find((item) => item.id === missao.unidadeId);
     const atrasada = Boolean(missao.prazo) && missao.prazo < todayISO() && missao.colunaId !== ultimaColuna;
-    const cor = secao ? safeColor(secao.cor) : '';
-    const editavel = podeEditarItem(usuario, missao);
+    const cor = unidade ? safeColor(unidade.cor) : '';
+    const editavel = podeEditarItem(usuario, arvore, missao.unidadeId || null);
     return (
       <article
         className={'mission-card' + (dragId === missao.id ? ' dragging' : '')}
@@ -584,12 +558,12 @@ export default function MissoesView() {
       >
         <div className="mission-top">
           <span className={'badge prio-' + missao.prioridade}>{PRIORIDADES[missao.prioridade] || 'Média'}</span>
-          {secao ? (
+          {unidade ? (
             <span className="badge" style={{ background: cor + '22', color: cor }}>
-              {secao.nome}
+              {unidadeNome(dados, missao.unidadeId || null)}
             </span>
           ) : (
-            <span className="badge">Sem seção</span>
+            <span className="badge">{ROTULO_GERAL}</span>
           )}
         </div>
         <h4>{missao.titulo}</h4>
@@ -727,20 +701,25 @@ export default function MissoesView() {
       </div>
       <div className="toolbar">
         <div className="field">
-          <label htmlFor="filtro-secao">Seção</label>
-          <select
-            className="select"
-            id="filtro-secao"
-            value={filtroSecao}
-            onChange={(event) => setFiltroSecao(event.target.value)}
-          >
-            <option value="">Todas as seções</option>
-            {dados.secoes.map((secao) => (
-              <option value={secao.id} key={secao.id}>
-                {secao.nome}
-              </option>
-            ))}
-          </select>
+          <label htmlFor="filtro-unidade">Unidade</label>
+          <UnidadeSelect
+            id="filtro-unidade"
+            value={filtroUnidade}
+            onChange={setFiltroUnidade}
+            opcaoVazia="Todas as unidades"
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="filtro-subunidades">Subunidades</label>
+          <label className="check" htmlFor="filtro-subunidades">
+            <input
+              id="filtro-subunidades"
+              type="checkbox"
+              checked={incluirSubunidades}
+              onChange={(event) => setIncluirSubunidades(event.target.checked)}
+            />
+            Incluir subunidades
+          </label>
         </div>
         <div className="field">
           <label htmlFor="filtro-prioridade">Prioridade</label>
