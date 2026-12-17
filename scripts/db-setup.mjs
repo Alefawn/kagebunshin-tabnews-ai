@@ -40,19 +40,19 @@ const COLUNAS = [
 ];
 
 const SECOES = [
-  { chave: 'infra', nome: 'Infraestrutura', descricao: 'Servidores, virtualização, storage e rotinas de backup.', responsavel: 'Kagebunshin', cor: '#2563eb' },
+  { chave: 'infra', nome: 'Infraestrutura', descricao: 'Servidores, virtualização, storage e rotinas de backup.', responsavel: 'Equipe Manager', cor: '#2563eb' },
   { chave: 'helpdesk', nome: 'Suporte / Helpdesk', descricao: 'Atendimento a usuários, chamados e manutenção de estações.', responsavel: 'Ana Ribeiro', cor: '#0ea5e9' },
-  { chave: 'redes', nome: 'Redes', descricao: 'Switches, firewall, links de internet e VPN.', responsavel: 'Kagebunshin', cor: '#10b981' },
+  { chave: 'redes', nome: 'Redes', descricao: 'Switches, firewall, links de internet e VPN.', responsavel: 'Equipe Manager', cor: '#10b981' },
   { chave: 'seguranca', nome: 'Segurança', descricao: 'Políticas de acesso, antivírus, backup e conformidade.', responsavel: 'Marcos Lima', cor: '#f59e0b' }
 ];
 
 const MISSOES = [
-  { titulo: 'Migrar servidor de arquivos para SSD', descricao: 'Substituir os discos mecânicos do FS01 e validar desempenho do compartilhamento.', secao: 'infra', coluna: 'Em andamento', prioridade: 'alta', responsavel: 'Kagebunshin', prazo: dayOffset(3), ordem: 0 },
+  { titulo: 'Migrar servidor de arquivos para SSD', descricao: 'Substituir os discos mecânicos do FS01 e validar desempenho do compartilhamento.', secao: 'infra', coluna: 'Em andamento', prioridade: 'alta', responsavel: 'Equipe Manager', prazo: dayOffset(3), ordem: 0 },
   { titulo: 'Renovar certificado do portal interno', descricao: 'Certificado vence em breve; renovar e reinstalar no IIS.', secao: 'seguranca', coluna: 'A fazer', prioridade: 'critica', responsavel: 'Marcos Lima', prazo: dayOffset(-2), ordem: 0 },
-  { titulo: 'Configurar backup diário no NAS', descricao: 'Agendar rotina incremental às 23h e testar restauração de um arquivo.', secao: 'infra', coluna: 'Em revisão', prioridade: 'alta', responsavel: 'Kagebunshin', prazo: dayOffset(1), ordem: 0 },
+  { titulo: 'Configurar backup diário no NAS', descricao: 'Agendar rotina incremental às 23h e testar restauração de um arquivo.', secao: 'infra', coluna: 'Em revisão', prioridade: 'alta', responsavel: 'Equipe Manager', prazo: dayOffset(1), ordem: 0 },
   { titulo: 'Padronizar imagem do Windows 11', descricao: 'Criar imagem base com pacotes de escritório e agentes de segurança.', secao: 'helpdesk', coluna: 'A fazer', prioridade: 'media', responsavel: 'Ana Ribeiro', prazo: dayOffset(10), ordem: 1 },
-  { titulo: 'Documentar VLANs do switch core', descricao: 'Registrar VLANs 10, 20, 30 e 40 no wiki de redes.', secao: 'redes', coluna: 'Concluído', prioridade: 'media', responsavel: 'Kagebunshin', prazo: dayOffset(-5), ordem: 0 },
-  { titulo: 'Revisar regras do firewall', descricao: 'Remover regras obsoletas e liberar apenas portas necessárias.', secao: 'redes', coluna: 'Em andamento', prioridade: 'alta', responsavel: 'Kagebunshin', prazo: dayOffset(6), ordem: 1 }
+  { titulo: 'Documentar VLANs do switch core', descricao: 'Registrar VLANs 10, 20, 30 e 40 no wiki de redes.', secao: 'redes', coluna: 'Concluído', prioridade: 'media', responsavel: 'Equipe Manager', prazo: dayOffset(-5), ordem: 0 },
+  { titulo: 'Revisar regras do firewall', descricao: 'Remover regras obsoletas e liberar apenas portas necessárias.', secao: 'redes', coluna: 'Em andamento', prioridade: 'alta', responsavel: 'Equipe Manager', prazo: dayOffset(6), ordem: 1 }
 ];
 
 const WIKI = [

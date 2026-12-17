@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import CadastroForm from '@/components/CadastroForm';
+import Marca from '@/components/Marca';
 import { usuarioAtual } from '@/lib/server/sessao';
 
 export const dynamic = 'force-dynamic';
@@ -32,13 +33,7 @@ export default async function CadastroPage({
     <div className="auth-page">
       <div className="auth-card">
         <Link className="auth-brand" href="/">
-          <span className="brand-mark" aria-hidden="true">
-            影
-          </span>
-          <span className="brand-text">
-            <strong>Kagebunshin</strong>
-            <small>Gestão de TI</small>
-          </span>
+          <Marca />
         </Link>
         <h1>Criar conta</h1>
         <p className="auth-subtitle">Cadastre-se para aguardar a liberação de acesso.</p>

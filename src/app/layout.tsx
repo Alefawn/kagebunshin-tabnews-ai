@@ -4,8 +4,8 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: {
-    template: '%s · Kagebunshin',
-    default: 'Kagebunshin · Painel de TI'
+    template: '%s · Manager',
+    default: 'Manager · Gestão integrada'
   }
 };
 
@@ -15,7 +15,7 @@ export const viewport: Viewport = {
   colorScheme: 'light dark'
 };
 
-const themeScript = `(function(){try{var pref=window.localStorage.getItem('kagebunshin:tema');if(pref!=='light'&&pref!=='dark')pref='system';var resolvido=pref;if(pref!=='light'&&pref!=='dark'){resolvido=(typeof window.matchMedia==='function'&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}document.documentElement.setAttribute('data-theme',resolvido);}catch(e){}})();`;
+const themeScript = `(function(){try{var pref=window.localStorage.getItem('manager:tema');if(pref!=='light'&&pref!=='dark')pref='system';var resolvido=pref;if(pref!=='light'&&pref!=='dark'){resolvido=(typeof window.matchMedia==='function'&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}document.documentElement.setAttribute('data-theme',resolvido);}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

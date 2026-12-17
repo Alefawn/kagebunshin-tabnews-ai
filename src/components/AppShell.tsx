@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useData } from './DataProvider';
 import { useUI } from './UIProvider';
+import Marca from '@/components/Marca';
 import { podeGerenciarUsuarios } from '@/lib/permissoes';
 import { PAPEIS } from '@/lib/store';
 import { initials } from '@/lib/utils';
@@ -167,13 +168,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         aria-label="Navegação principal"
       >
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            影
-          </span>
-          <span className="brand-text">
-            <strong>Kagebunshin</strong>
-            <small>Gestão de TI</small>
-          </span>
+          <Marca />
         </div>
 
         <nav className="nav">

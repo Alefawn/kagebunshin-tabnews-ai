@@ -55,6 +55,11 @@ export async function criarSessao(usuarioId: string, resposta?: NextResponse): P
   jar.set(COOKIE_SESSAO, token, opcoes);
 }
 
+export async function temCookieSessao(): Promise<boolean> {
+  const jar = await cookies();
+  return Boolean(jar.get(COOKIE_SESSAO)?.value);
+}
+
 export async function usuarioAtual(): Promise<UsuarioSessao | null> {
   const jar = await cookies();
   const token = jar.get(COOKIE_SESSAO)?.value;

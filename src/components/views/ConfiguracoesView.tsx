@@ -24,7 +24,7 @@ export default function ConfiguracoesView() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = 'kagebunshin-dados.json';
+      link.download = 'manager-dados.json';
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);

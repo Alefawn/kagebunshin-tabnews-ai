@@ -21,7 +21,7 @@ import type {
   UsuarioSessao
 } from '@/lib/types';
 
-export const CHAVE_TEMA = 'kagebunshin:tema';
+export const CHAVE_TEMA = 'manager:tema';
 
 export interface DivisaoInput {
   nome: string;

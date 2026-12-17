@@ -1,9 +1,8 @@
-# kagebunshin-tabnews-ai
-Implementation of 'https://tabnews.com.br' with AI agents
+# Manager
 
-## Painel de TI do Kagebunshin
+Painel de gestão geral ("Manager") para organizar o trabalho de todas as áreas da empresa, construído com Next.js 16.2.12 (App Router), React 19, TypeScript e PostgreSQL.
 
-Painel de gestão de TI organizado por divisões e seções, construído com Next.js 16.2.12 (App Router), React 19, TypeScript e PostgreSQL.
+Divisões, seções, missões em kanban, wiki, scripts e papéis de acesso no mesmo lugar.
 
 ### Perfis de acesso
 

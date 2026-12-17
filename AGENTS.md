@@ -2,7 +2,7 @@
 
 ## Project
 
-IT management panel ("Kagebunshin") built with Next.js 16.2.12 (App Router, Turbopack), React 19, TypeScript (strict) and PostgreSQL (via `pg`, raw SQL, no ORM). Multi-user with email/password and Google login, cookie sessions stored in the database and role-based permissions. UI text is Brazilian Portuguese.
+General management panel ("Manager") built with Next.js 16.2.12 (App Router, Turbopack), React 19, TypeScript (strict) and PostgreSQL (via `pg`, raw SQL, no ORM). Multi-user with email/password and Google login, cookie sessions stored in the database and role-based permissions. UI text is Brazilian Portuguese.
 
 ## Commands
 
@@ -61,6 +61,6 @@ Copy `.env.example` to `.env` (gitignored). `DATABASE_URL`, `APP_URL`, `ADMIN_NO
 ## Gotchas
 
 - In route handlers, set cookies on a `NextResponse` (`res.cookies.set`) when returning a redirect; `Response.redirect` has immutable headers and drops them.
-- The theme preference lives in `localStorage` key `kagebunshin:tema` and is applied before paint by the inline script in `src/app/layout.tsx`; keep it in sync with `DataProvider`.
+- The theme preference lives in `localStorage` key `manager:tema` and is applied before paint by the inline script in `src/app/layout.tsx`; keep it in sync with `DataProvider`.
 - Behind the Codespaces proxy the `Host` header is not the public host: `APP_URL` must be the public URL for Google redirects and secure cookies, and `verificarOrigem` compares against `x-forwarded-host`.
 - Kanban drag-and-drop uses native HTML5 DnD; the "Coluna" select in the card modal is the keyboard/touch fallback and must keep working.
