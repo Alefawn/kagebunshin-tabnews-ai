@@ -25,16 +25,19 @@ Copy `.env.example` to `.env` (gitignored). `DATABASE_URL`, `APP_URL`, `ADMIN_NO
 
 ## Roles and permissions
 
-- `admin`: exactly one (enforced by the partial unique index `usuarios_um_admin`); can do everything, including divisões, kanban columns and users/roles. `admin` is never assignable through the API.
-- `gestor`: bound to one divisão; creates/edits/deletes seções and items of that divisão, and manages users with papel `usuario` inside it.
-- `usuario`: bound to one seção; reads the whole divisão, creates/edits missões, wiki and scripts (including moving missões between columns) only in their own seção; never deletes.
-- Users without divisão (self sign-up or first Google login) are pending and see empty lists until an admin/gestor assigns them.
+- Multi-company: every row (unidades, colunas, missões, wiki, scripts, usuários) has `empresa_id`; handlers use `exigirMembro()` (`src/lib/server/escopo.ts`) and scope every query and every client-sent id by the session's empresa (404 otherwise).
+- Sign-up creates the empresa (with default kanban columns, `src/lib/server/empresa.ts`) and makes the user its `admin`. First Google login creates a user without empresa, who sees the onboarding to create one or waits for an admin to add their e-mail in Pessoas (attaches the existing account).
+- `admin`: many per empresa, at least one active admin must remain (409); does everything, including the structure, columns and assigning any papel (other admins too).
+- `chefe`: bound to one unidade; manages the subtree below it (subunits, people, items), cannot delete/move their own unit nor create chefes in it.
+- `lider`: manages users with papel `usuario` and all items in their subtree; no structure changes.
+- `usuario`: creates/edits missões, wiki and scripts only in their own unidade; never deletes.
+- Non-admins see items of their unit subtree plus items with no unidade ("Toda a empresa"); everyone sees the whole tree and the people directory.
 - `src/lib/permissoes.ts` is the single source of truth: route handlers enforce it with rows loaded from the database, views use the same functions only to hide/disable actions. Change rules there, never only in the UI.
 
 ## Layout
 
 - `src/app/page.tsx`, `login/`, `cadastro/` — public landing page and auth pages.
-- `src/app/(painel)/` — authenticated routes (`inicio`, `secoes`, `missoes`, `wiki`, `scripts`, `usuarios`, `configuracoes`, `perfil`); its `layout.tsx` checks the session server-side and redirects to `/login`. Each `page.tsx` only exports `metadata` and renders a view.
+- `src/app/(painel)/` — authenticated routes (`inicio`, `estrutura`, `missoes`, `wiki`, `scripts`, `usuarios`, `configuracoes`, `perfil`); its `layout.tsx` checks the session server-side and redirects to `/login`. Each `page.tsx` only exports `metadata` and renders a view.
 - `src/app/api/**/route.ts` — REST handlers (JSON camelCase, errors as `{ erro }` in Portuguese).
 - `src/lib/server/` — server-only code: `db.ts` (pool, `query`, `transaction`), `sessao.ts` (cookie `kb_sessao`, sha256-hashed tokens in `sessoes`), `senha.ts` (scrypt), `http.ts` (`exigirUsuario`, `verificarOrigem`, `erro`), `appUrl.ts`. Never import these from client components.
 - `src/components/DataProvider.tsx` — `useData()`: loads `GET /api/dados`, exposes async actions calling the API, the session user and the theme.
@@ -45,13 +48,13 @@ Copy `.env.example` to `.env` (gitignored). `DATABASE_URL`, `APP_URL`, `ADMIN_NO
 
 ## Domain vocabulary
 
-- `divisao` = division (has seções), `secao` = section, `missao` = kanban card, `coluna` = kanban column (global, ordered by `posicao`), `responsavel` = assignee, `prazo` = due date (`YYYY-MM-DD` or `''`), `ordem` = position inside a column, `papel` = role.
+- `empresa` = company (tenant, root), `unidade` = node of the org tree (`pai_id` null = top level; `tipo` is free text: preset list `TIPOS_UNIDADE` in `store.ts` plus "Outro..."), `missao` = kanban card, `coluna` = kanban column (per empresa, ordered by `posicao`), `responsavel` = assignee, `prazo` = due date (`YYYY-MM-DD` or `''`), `ordem` = position inside a column, `papel` = role.
 - The last column is treated as "done" in Início counts.
-- Items always have `divisao_id`; `secao_id` may be null ("Sem seção"). Deleting a seção unlinks its items; deleting a divisão is refused while it has seções, users or items.
+- Items always have `empresa_id`; `unidade_id` may be null ("Toda a empresa"). Deleting a unidade is refused while it has subunits or people; its items move to the parent unit.
 
 ## Conventions
 
-- Mutating handlers must call `verificarOrigem`, `exigirUsuario` and the permission functions; derive `divisaoId` from the seção on the server instead of trusting the client.
+- Mutating handlers must call `verificarOrigem`, `exigirUsuario` and the permission functions; load the tree with `carregarArvore(empresaId)` and never trust client-sent empresa ids.
 - Schema changes go in `db/schema.sql` written idempotently (`IF NOT EXISTS`, guarded `ALTER`), since `db:setup` re-runs it on existing databases.
 - Use `useUI().confirm()`/`toast()`, never `window.confirm`/`alert`; forms use `Modal`.
 - Render user content as JSX text. `dangerouslySetInnerHTML` only for the theme script in `layout.tsx` and `renderMarkdown` output. User colors go through `safeColor`.

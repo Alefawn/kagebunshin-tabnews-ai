@@ -574,7 +574,7 @@ input[type="color"].color-input { width: 46px; height: 38px; padding: 3px; borde
 .org-node-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .org-toggle { width: 28px; height: 28px; flex: 0 0 28px; }
 .org-toggle svg { width: 16px; height: 16px; transition: transform .15s; }
-.org-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.org-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
 .org-toggle-space { flex: 0 0 28px; width: 28px; }
 .org-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 18px; padding: 22px; }
 .org-empty h3 { font-size: 15px; }
