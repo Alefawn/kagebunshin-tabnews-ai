@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import ScriptsView from '@/components/views/ScriptsView';
 
 export const metadata: Metadata = {
@@ -6,5 +7,9 @@ export const metadata: Metadata = {
 };
 
 export default function ScriptsPage() {
-  return <ScriptsView />;
+  return (
+    <Suspense fallback={null}>
+      <ScriptsView />
+    </Suspense>
+  );
 }

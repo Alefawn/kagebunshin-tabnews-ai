@@ -17,6 +17,25 @@ export const NIVEL_PAPEL: Record<Papel, number> = {
 
 export const TODOS_PAPEIS: Papel[] = ['admin', 'chefe', 'lider', 'usuario'];
 
+export function normalizarPapeis(lista: unknown): Papel[] {
+  if (!Array.isArray(lista)) return [];
+  const conjunto = new Set<Papel>();
+  for (const item of lista) {
+    if (typeof item === 'string' && (TODOS_PAPEIS as string[]).includes(item)) conjunto.add(item as Papel);
+  }
+  const ordenados = TODOS_PAPEIS.filter((papel) => conjunto.has(papel));
+  if (ordenados.length > 1) return ordenados.filter((papel) => papel !== 'usuario');
+  return ordenados;
+}
+
+export function papelPrincipal(papeis: readonly Papel[]): Papel {
+  let principal: Papel = 'usuario';
+  for (const papel of papeis) {
+    if (NIVEL_PAPEL[papel] > NIVEL_PAPEL[principal]) principal = papel;
+  }
+  return principal;
+}
+
 export function criarArvore(unidades: readonly { id: string; paiId: string | null }[]): ArvoreUnidades {
   return new Map(unidades.map((unidade) => [unidade.id, unidade.paiId]));
 }

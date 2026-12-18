@@ -3,12 +3,12 @@ import { Suspense } from 'react';
 import MissoesView from '@/components/views/MissoesView';
 
 export const metadata: Metadata = {
-  title: 'Missões'
+  title: 'Kanban'
 };
 
-export default function MissoesPage() {
+export default function KanbanPage() {
   return (
-    <Suspense fallback={<p className="empty">Carregando…</p>}>
+    <Suspense fallback={null}>
       <MissoesView />
     </Suspense>
   );

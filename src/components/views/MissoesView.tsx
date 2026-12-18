@@ -1,12 +1,21 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useData } from '@/components/DataProvider';
 import { Modal, useUI } from '@/components/UIProvider';
 import UnidadeSelect from '@/components/UnidadeSelect';
 import { descendentes, podeCriarItem, podeEditarItem, podeExcluirItem, podeGerenciarColunas } from '@/lib/permissoes';
-import { PRIORIDADES, PRIORIDADE_VALORES, ROTULO_GERAL, byOrdem, lastColumnId, opcoesUnidades, unidadeNome } from '@/lib/store';
+import {
+  PRIORIDADES,
+  PRIORIDADE_VALORES,
+  ROTULO_GERAL,
+  byOrdem,
+  contagemCartoes,
+  lastColumnId,
+  opcoesUnidades,
+  unidadeNome
+} from '@/lib/store';
 import type { Coluna, Missao, Prioridade } from '@/lib/types';
 import { formatDate, mensagemErro, safeColor, todayISO } from '@/lib/utils';
 
@@ -48,7 +57,7 @@ export function MissaoFormModal({
   const salvar = async () => {
     const valorTitulo = titulo.trim();
     if (!valorTitulo) {
-      toast('Informe o título da missão.', 'error');
+      toast('Informe o título do cartão.', 'error');
       return;
     }
     setSalvando(true);
@@ -64,10 +73,10 @@ export function MissaoFormModal({
       };
       if (missao) {
         await updateMissao(missao.id, dadosMissao);
-        toast('Missão atualizada.');
+        toast('Cartão atualizado.');
       } else {
         await addMissao(dadosMissao);
-        toast('Missão criada.');
+        toast('Cartão criado.');
       }
       onClose();
     } catch (erro) {
@@ -80,15 +89,15 @@ export function MissaoFormModal({
   const excluir = async () => {
     if (!missao) return;
     const ok = await confirm({
-      title: 'Excluir missão',
-      message: 'Excluir a missão "' + missao.titulo + '"?',
+      title: 'Excluir cartão',
+      message: 'Excluir o cartão "' + missao.titulo + '"?',
       confirmLabel: 'Excluir',
       danger: true
     });
     if (!ok) return;
     try {
       await removeMissao(missao.id);
-      toast('Missão excluída.');
+      toast('Cartão excluído.');
       onClose();
     } catch (erro) {
       toast(mensagemErro(erro), 'error');
@@ -97,7 +106,7 @@ export function MissaoFormModal({
 
   return (
     <Modal
-      title={edicao ? (editavel ? 'Editar missão' : 'Missão') : 'Nova missão'}
+      title={edicao ? (editavel ? 'Editar cartão' : 'Cartão') : 'Novo cartão'}
       wide
       onClose={onClose}
       footer={
@@ -145,7 +154,7 @@ export function MissaoFormModal({
             value={descricao}
             disabled={!editavel}
             onChange={(event) => setDescricao(event.target.value)}
-            placeholder="Detalhes da missão"
+            placeholder="Detalhes do cartão"
           />
         </div>
         <div className="field">
@@ -392,7 +401,10 @@ function NovaColunaModal({ onClose }: { onClose: () => void }) {
 
 export default function MissoesView() {
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const unidadeParam = searchParams.get('unidade') || '';
+  const novoParam = searchParams.get('novo') === '1';
   const { dados, usuario, arvore, moveColuna, removeColuna, moveMissao } = useData();
   const { toast, confirm } = useUI();
   const [filtroUnidade, setFiltroUnidade] = useState(unidadeParam);
@@ -434,6 +446,12 @@ export default function MissoesView() {
       ? descendentes(arvore, filtroUnidade)
       : new Set([filtroUnidade])
     : null;
+
+  useEffect(() => {
+    if (!novoParam || !podeCriarMissao) return;
+    setFormulario({ missao: null });
+    router.replace(pathname);
+  }, [novoParam, podeCriarMissao, router, pathname]);
 
   const missoesDaColuna = (colunaId: string) => {
     return dados.missoes
@@ -519,7 +537,7 @@ export default function MissoesView() {
   const excluirColuna = async (coluna: Coluna) => {
     const total = dados.missoes.filter((missao) => missao.colunaId === coluna.id).length;
     if (total > 0) {
-      toast('Mova as ' + total + ' missão(ões) desta coluna antes de excluí-la.', 'error');
+      toast('Mova ' + contagemCartoes(total) + ' desta coluna antes de excluí-la.', 'error');
       return;
     }
     const ok = await confirm({
@@ -550,7 +568,7 @@ export default function MissoesView() {
         role="button"
         data-id={missao.id}
         key={missao.id}
-        aria-label={(editavel ? 'Editar missão ' : 'Ver missão ') + missao.titulo}
+        aria-label={(editavel ? 'Editar cartão ' : 'Ver cartão ') + missao.titulo}
         onClick={() => abrirMissao(missao.id)}
         onKeyDown={(event) => onCardKeyDown(event, missao.id)}
         onDragStart={(event) => onDragStart(event, missao)}
@@ -669,7 +687,7 @@ export default function MissoesView() {
           onDrop={(event) => onDrop(event, coluna.id)}
           onDragLeave={(event) => onDragLeave(event, coluna.id)}
         >
-          {conteudo}
+          {conteudo.length ? conteudo : <p className="column-empty">Arraste cartões para cá</p>}
         </div>
         {podeCriarMissao ? (
           <button
@@ -677,7 +695,7 @@ export default function MissoesView() {
             type="button"
             onClick={() => setFormulario({ missao: null, colunaId: coluna.id })}
           >
-            + Nova missão
+            + Novo cartão
           </button>
         ) : null}
       </section>
@@ -688,13 +706,18 @@ export default function MissoesView() {
     <>
       <div className="page-head">
         <div>
-          <h2>Missões</h2>
+          <h2>Kanban</h2>
           <p>Arraste os cartões entre as colunas para atualizar o andamento.</p>
         </div>
         <div className="page-actions">
+          {gerenciaColunas ? (
+            <button className="btn" type="button" onClick={() => setNovaColuna(true)}>
+              + Coluna
+            </button>
+          ) : null}
           {podeCriarMissao ? (
             <button className="btn btn-primary" type="button" onClick={() => setFormulario({ missao: null })}>
-              + Nova missão
+              + Novo
             </button>
           ) : null}
         </div>
@@ -751,11 +774,6 @@ export default function MissoesView() {
       </div>
       <div className="kanban" id="kanban">
         {dados.colunas.map((coluna, indice) => renderColuna(coluna, indice))}
-        {gerenciaColunas ? (
-          <button className="btn btn-ghost column-add" type="button" onClick={() => setNovaColuna(true)}>
-            + Adicionar coluna
-          </button>
-        ) : null}
       </div>
       {formulario ? (
         <MissaoFormModal

@@ -30,7 +30,7 @@ const CATEGORIAS: Categoria[] = [
     titulo: 'Projetos',
     descricao: 'Planeje entregas, acompanhe o sprint e mantenha o escopo documentado no mesmo lugar.',
     beneficios: [
-      'Missões com prioridade, prazo e responsável em um kanban com arrastar e soltar.',
+      'Cartões com prioridade, prazo e responsável em um kanban com arrastar e soltar.',
       'Unidades por frente de trabalho dentro da diretoria de projetos.',
       'Wiki com busca e markdown para registrar escopo e decisões.'
     ],
@@ -62,7 +62,7 @@ const CATEGORIAS: Categoria[] = [
     titulo: 'TI e Suporte',
     descricao: 'Organize chamados, rotinas de infraestrutura e procedimentos técnicos sem planilha paralela.',
     beneficios: [
-      'Kanban de missões para chamados e rotinas, com prioridade e prazo.',
+      'Kanban de cartões para chamados e rotinas, com prioridade e prazo.',
       'Wiki com procedimentos e políticas, com busca e markdown.',
       'Biblioteca de scripts para guardar automações por linguagem.'
     ],
@@ -91,7 +91,7 @@ const CATEGORIAS: Categoria[] = [
     titulo: 'Marketing',
     descricao: 'Do briefing à publicação: campanhas, calendário editorial e materiais com prazo e responsável.',
     beneficios: [
-      'Campanhas e calendário editorial em missões com prazo e responsável.',
+      'Campanhas e calendário editorial em cartões com prazo e responsável.',
       'Wiki com briefing e diretrizes, com busca e markdown.',
       'Scripts para padronizar rotinas de publicação.'
     ],
@@ -121,7 +121,7 @@ const CATEGORIAS: Categoria[] = [
     descricao: 'Onboarding, avaliações e políticas com etapas claras e documentação acessível.',
     beneficios: [
       'Unidades e subunidades para separar recrutamento, cultura e folha.',
-      'Missões com prazo e responsável para cada etapa do processo.',
+      'Cartões com prazo e responsável para cada etapa do processo.',
       'Wiki com políticas e procedimentos, com busca e markdown.'
     ],
     colunas: [
@@ -146,7 +146,7 @@ const CATEGORIAS: Categoria[] = [
     titulo: 'Operações',
     descricao: 'Inventário, fornecedores e logística em quadros que refletem a rotina do dia a dia.',
     beneficios: [
-      'Kanban de missões para inventário, fornecedores e logística.',
+      'Kanban de cartões para inventário, fornecedores e logística.',
       'Papéis Admin, Chefe, Líder e Usuário para cada equipe ver só o seu espaço.',
       'Wiki com procedimentos operacionais, com busca e markdown.'
     ],
@@ -172,7 +172,7 @@ const CATEGORIAS: Categoria[] = [
     titulo: 'Financeiro',
     descricao: 'Fechamento, conciliação e orçamento com prazos visíveis e histórico documentado.',
     beneficios: [
-      'Missões com prazo para fechamento, conciliação e orçamento.',
+      'Cartões com prazo para fechamento, conciliação e orçamento.',
       'Unidades por rotina dentro da diretoria financeira.',
       'Perfis Admin, Chefe, Líder e Usuário com permissões por papel.'
     ],

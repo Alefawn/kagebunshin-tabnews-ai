@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
 import { useData } from '@/components/DataProvider';
 import { Modal, useUI } from '@/components/UIProvider';
 import UnidadeSelect from '@/components/UnidadeSelect';
@@ -14,7 +15,7 @@ import {
   podeGerenciarEmpresa,
   podeMoverUnidade
 } from '@/lib/permissoes';
-import { PAPEIS, ROTULO_GERAL, caminhoTexto, countsUnidade, filhosDe, tiposDisponiveis } from '@/lib/store';
+import { PAPEIS, ROTULO_GERAL, caminhoTexto, contagemCartoes, countsUnidade, filhosDe, tiposDisponiveis } from '@/lib/store';
 import type { Unidade } from '@/lib/types';
 import { initials, mensagemErro, safeColor } from '@/lib/utils';
 
@@ -263,6 +264,10 @@ function UnidadeFormModal({
 }
 
 export default function EstruturaView() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const novoParam = searchParams.get('novo') === '1';
   const { dados, usuario, arvore, removeUnidade } = useData();
   const { toast, confirm } = useUI();
   const [busca, setBusca] = useState('');
@@ -296,9 +301,24 @@ export default function EstruturaView() {
     setRecolhidos((atual) => (atual.indexOf(id) === -1 ? [...atual, id] : atual.filter((valor) => valor !== id)));
   };
 
-  const expandirTudo = () => setRecolhidos([]);
+  const comFilhos = dados.unidades.filter((unidade) => filhosDe(dados.unidades, unidade.id).length);
+  const tudoExpandido =
+    comFilhos.length > 0 && comFilhos.every((unidade) => recolhidos.indexOf(unidade.id) === -1);
 
-  const recolherTudo = () => setRecolhidos(dados.unidades.map((unidade) => unidade.id));
+  const alternarTudo = () => {
+    if (tudoExpandido) {
+      setRecolhidos(dados.unidades.map((unidade) => unidade.id));
+      setBusca('');
+      return;
+    }
+    setRecolhidos([]);
+  };
+
+  useEffect(() => {
+    if (!novoParam || !podeCriarRaiz) return;
+    setFormulario({ unidade: null, paiId: null });
+    router.replace(pathname);
+  }, [novoParam, podeCriarRaiz, router, pathname]);
 
   const excluir = async (unidade: Unidade) => {
     const counts = countsUnidade(dados, new Set([unidade.id]));
@@ -308,9 +328,9 @@ export default function EstruturaView() {
       message:
         'Excluir a unidade "' +
         unidade.nome +
-        '"? As ' +
-        counts.missoes +
-        ' missão(ões), ' +
+        '"? ' +
+        contagemCartoes(counts.missoes) +
+        ', ' +
         counts.wiki +
         ' página(s) da wiki e ' +
         counts.scripts +
@@ -335,7 +355,7 @@ export default function EstruturaView() {
     const aberto = Boolean(visiveis) || recolhidos.indexOf(unidade.id) === -1;
     const counts = countsUnidade(dados, descendentes(arvore, unidade.id));
     const pessoas = dados.pessoas.filter((pessoa) => pessoa.unidadeId === unidade.id);
-    const chefes = pessoas.filter((pessoa) => pessoa.papel === 'chefe' || pessoa.papel === 'lider');
+    const chefes = pessoas.filter((pessoa) => pessoa.papeis.includes('chefe') || pessoa.papeis.includes('lider'));
     const cor = safeColor(unidade.cor);
     const propria = usuario.unidadeId === unidade.id;
     return (
@@ -417,12 +437,12 @@ export default function EstruturaView() {
                     {initials(pessoa.nome)}
                   </span>
                   {pessoa.nome}
-                  <span className="muted small">{PAPEIS[pessoa.papel]}</span>
+                  <span className="muted small">{PAPEIS[pessoa.papeis.includes('chefe') ? 'chefe' : 'lider']}</span>
                 </span>
               ))}
               <span className="badge">{pessoas.length} pessoas</span>
               <span className="badge">{filhosDe(dados.unidades, unidade.id).length} subunidades</span>
-              <span className="badge">{counts.missoes} missões</span>
+              <span className="badge">{contagemCartoes(counts.missoes)}</span>
               <span className="badge">{counts.wiki} wiki</span>
               <span className="badge">{counts.scripts} scripts</span>
             </div>
@@ -441,11 +461,13 @@ export default function EstruturaView() {
           <p>Organograma da empresa com todos os níveis, pessoas e itens por unidade.</p>
         </div>
         <div className="page-actions">
-          <button className="btn" type="button" onClick={expandirTudo}>
-            Expandir tudo
-          </button>
-          <button className="btn" type="button" onClick={recolherTudo}>
-            Recolher tudo
+          <button
+            className="btn"
+            type="button"
+            aria-expanded={tudoExpandido}
+            onClick={alternarTudo}
+          >
+            {tudoExpandido ? 'Recolher tudo' : 'Expandir tudo'}
           </button>
           {podeCriarRaiz ? (
             <button
@@ -453,7 +475,7 @@ export default function EstruturaView() {
               type="button"
               onClick={() => setFormulario({ unidade: null, paiId: null })}
             >
-              + Nova unidade
+              + Novo
             </button>
           ) : null}
         </div>

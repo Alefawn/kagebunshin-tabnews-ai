@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import WikiView from '@/components/views/WikiView';
 
 export const metadata: Metadata = {
@@ -6,5 +7,9 @@ export const metadata: Metadata = {
 };
 
 export default function WikiPage() {
-  return <WikiView />;
+  return (
+    <Suspense fallback={null}>
+      <WikiView />
+    </Suspense>
+  );
 }

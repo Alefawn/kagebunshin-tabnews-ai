@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { useData } from '@/components/DataProvider';
 import { Modal, useUI } from '@/components/UIProvider';
 import UnidadeSelect from '@/components/UnidadeSelect';
@@ -116,6 +117,10 @@ function WikiFormModal({
 }
 
 export default function WikiView() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const novoParam = searchParams.get('novo') === '1';
   const { dados, usuario, arvore, removeWiki } = useData();
   const { toast, confirm } = useUI();
   const [selecionada, setSelecionada] = useState('');
@@ -142,6 +147,12 @@ export default function WikiView() {
     if (termo && pagina.titulo.toLowerCase().indexOf(termo) === -1) return false;
     return true;
   });
+
+  useEffect(() => {
+    if (!novoParam || !podeCriar) return;
+    setFormulario({ pagina: null });
+    router.replace(pathname);
+  }, [novoParam, podeCriar, router, pathname]);
 
   const excluir = async (pagina: WikiPage) => {
     const ok = await confirm({
@@ -174,7 +185,7 @@ export default function WikiView() {
         <div className="page-actions">
           {podeCriar ? (
             <button className="btn btn-primary" type="button" onClick={() => setFormulario({ pagina: null })}>
-              Nova página
+              + Novo
             </button>
           ) : null}
         </div>

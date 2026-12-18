@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import LoginForm from '@/components/LoginForm';
 import Marca from '@/components/Marca';
-import { usuarioAtual } from '@/lib/server/sessao';
+import { usuarioAtualSeguro } from '@/lib/server/sessao';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +21,7 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ [chave: string]: string | string[] | undefined }>;
 }) {
-  const usuario = await usuarioAtual();
+  const usuario = await usuarioAtualSeguro();
   if (usuario) redirect('/inicio');
 
   const params = await searchParams;

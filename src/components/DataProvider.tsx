@@ -81,7 +81,7 @@ export interface UsuarioInput {
   nome: string;
   email: string;
   senha?: string;
-  papel: Papel;
+  papeis: Papel[];
   unidadeId: string | null;
   cargo?: string;
   ativo?: boolean;
@@ -479,7 +479,13 @@ export function DataProvider({ usuarioInicial, children }: { usuarioInicial: Usu
   ]);
 
   if (!valor) {
-    return <p className="empty">{falha || 'Carregando...'}</p>;
+    if (falha) return <p className="empty">{falha}</p>;
+    return (
+      <div className="carregando" role="status">
+        <span className="spinner" aria-hidden="true" />
+        <span>Carregando dados do painel...</span>
+      </div>
+    );
   }
 
   return <DataContext.Provider value={valor}>{children}</DataContext.Provider>;

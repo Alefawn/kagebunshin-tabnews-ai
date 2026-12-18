@@ -1,4 +1,4 @@
-import { papeisAtribuiveis, podeEditarUsuario } from '@/lib/permissoes';
+import { normalizarPapeis, papelPrincipal, papeisAtribuiveis, podeEditarUsuario } from '@/lib/permissoes';
 import { query } from '@/lib/server/db';
 import { adminsAtivosExceto, carregarArvore, exigirMembro, texto, UUID } from '@/lib/server/escopo';
 import { erro, json, lerJson, verificarOrigem } from '@/lib/server/http';
@@ -12,13 +12,14 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 interface LinhaAlvo {
   id: string;
   papel: Papel;
+  papeis: Papel[] | null;
   unidade_id: string | null;
   ativo: boolean;
 }
 
 async function carregar(empresaId: string, id: string): Promise<LinhaAlvo | null> {
   const linhas = await query<LinhaAlvo>(
-    'SELECT id, papel, unidade_id, ativo FROM usuarios WHERE id = $1 AND empresa_id = $2',
+    'SELECT id, papel, papeis, unidade_id, ativo FROM usuarios WHERE id = $1 AND empresa_id = $2',
     [id, empresaId]
   );
   return linhas[0] || null;
@@ -42,7 +43,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   const corpo = await lerJson(request);
 
-  const papelFinal = (corpo.papel === undefined ? alvo.papel : texto(corpo.papel)) as Papel;
+  const papeisAtuais = alvo.papeis && alvo.papeis.length ? alvo.papeis : [alvo.papel];
+  const papeis = normalizarPapeis(
+    corpo.papeis !== undefined ? corpo.papeis : corpo.papel !== undefined ? [texto(corpo.papel)] : papeisAtuais
+  );
+  if (!papeis.length) return erro('Escolha pelo menos um papel.', 400);
+  const papelFinal = papelPrincipal(papeis);
 
   let unidadeId = alvo.unidade_id;
   if (corpo.unidadeId !== undefined) {
@@ -60,7 +66,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
   }
 
-  if (!papeisAtribuiveis(membro.usuario, arvore, unidadeId).includes(papelFinal)) {
+  const atribuiveis = papeisAtribuiveis(membro.usuario, arvore, unidadeId);
+  if (!papeis.every((valor) => atribuiveis.includes(valor))) {
     return erro('Papel não permitido.', 403);
   }
 
@@ -95,6 +102,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
             email = COALESCE($3, email),
             senha_hash = COALESCE($4, senha_hash),
             papel = $5,
+            papeis = $11,
             unidade_id = $6,
             cargo = COALESCE($7, cargo),
             telefone = COALESCE($8, telefone),
@@ -111,11 +119,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       corpo.cargo === undefined ? null : texto(corpo.cargo),
       corpo.telefone === undefined ? null : texto(corpo.telefone),
       corpo.bio === undefined ? null : texto(corpo.bio),
-      ativo
+      ativo,
+      papeis
     ]
   );
 
-  return json({ ok: true });
+  return json({ ok: true, papeis });
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {

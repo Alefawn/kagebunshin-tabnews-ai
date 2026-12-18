@@ -49,6 +49,19 @@ CREATE TABLE IF NOT EXISTS usuarios (
 CREATE UNIQUE INDEX IF NOT EXISTS usuarios_email_lower ON usuarios (lower(email));
 CREATE INDEX IF NOT EXISTS usuarios_empresa ON usuarios (empresa_id);
 
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS papeis text[] NOT NULL DEFAULT '{}';
+
+UPDATE usuarios SET papeis = ARRAY[papel] WHERE cardinality(papeis) = 0;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'usuarios_papeis_validos') THEN
+    ALTER TABLE usuarios ADD CONSTRAINT usuarios_papeis_validos
+      CHECK (papeis <@ ARRAY['admin', 'chefe', 'lider', 'usuario']::text[] AND cardinality(papeis) > 0);
+  END IF;
+END
+$$;
+
 CREATE TABLE IF NOT EXISTS sessoes (
   id text PRIMARY KEY,
   usuario_id uuid NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,

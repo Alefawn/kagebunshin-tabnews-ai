@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function UsuariosPage() {
   return (
-    <Suspense fallback={<p className="empty">Carregando...</p>}>
+    <Suspense fallback={null}>
       <UsuariosView />
     </Suspense>
   );

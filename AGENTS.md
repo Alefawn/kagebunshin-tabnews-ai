@@ -31,6 +31,7 @@ Copy `.env.example` to `.env` (gitignored). `DATABASE_URL`, `APP_URL`, `ADMIN_NO
 - `chefe`: bound to one unidade; manages the subtree below it (subunits, people, items), cannot delete/move their own unit nor create chefes in it.
 - `lider`: manages users with papel `usuario` and all items in their subtree; no structure changes.
 - `usuario`: creates/edits missões, wiki and scripts only in their own unidade; never deletes.
+- A user can have several papéis at once (`usuarios.papeis`); `usuarios.papel` stores the highest one and is what the permission functions use, so assigning papéis requires every papel in the set to be assignable.
 - Non-admins see items of their unit subtree plus items with no unidade ("Toda a empresa"); everyone sees the whole tree and the people directory.
 - `src/lib/permissoes.ts` is the single source of truth: route handlers enforce it with rows loaded from the database, views use the same functions only to hide/disable actions. Change rules there, never only in the UI.
 

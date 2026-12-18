@@ -22,6 +22,7 @@ interface LinhaSessao {
   nome: string;
   email: string;
   papel: Papel;
+  papeis: Papel[] | null;
   empresa_id: string | null;
   unidade_id: string | null;
   cargo: string;
@@ -55,9 +56,13 @@ export async function criarSessao(usuarioId: string, resposta?: NextResponse): P
   jar.set(COOKIE_SESSAO, token, opcoes);
 }
 
-export async function temCookieSessao(): Promise<boolean> {
-  const jar = await cookies();
-  return Boolean(jar.get(COOKIE_SESSAO)?.value);
+export async function usuarioAtualSeguro(): Promise<UsuarioSessao | null> {
+  try {
+    return await usuarioAtual();
+  } catch (erro) {
+    console.error('Falha ao validar a sessão:', erro);
+    return null;
+  }
 }
 
 export async function usuarioAtual(): Promise<UsuarioSessao | null> {
@@ -65,7 +70,7 @@ export async function usuarioAtual(): Promise<UsuarioSessao | null> {
   const token = jar.get(COOKIE_SESSAO)?.value;
   if (!token) return null;
   const linhas = await query<LinhaSessao>(
-    `SELECT u.id, u.nome, u.email, u.papel, u.empresa_id, u.unidade_id, u.cargo, u.telefone, u.bio,
+    `SELECT u.id, u.nome, u.email, u.papel, u.papeis, u.empresa_id, u.unidade_id, u.cargo, u.telefone, u.bio,
             (u.senha_hash IS NOT NULL) AS tem_senha,
             (u.google_id IS NOT NULL) AS tem_google
        FROM sessoes s
@@ -80,6 +85,7 @@ export async function usuarioAtual(): Promise<UsuarioSessao | null> {
     nome: linha.nome,
     email: linha.email,
     papel: linha.papel,
+    papeis: linha.papeis && linha.papeis.length ? linha.papeis : [linha.papel],
     empresaId: linha.empresa_id,
     unidadeId: linha.unidade_id,
     cargo: linha.cargo,

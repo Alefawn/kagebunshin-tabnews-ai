@@ -1,7 +1,7 @@
 import { criarArvore, podeVerItem } from '@/lib/permissoes';
 import { query } from '@/lib/server/db';
 import { exigirUsuario, json } from '@/lib/server/http';
-import type { Coluna, DadosPainel, Empresa, Missao, Pessoa, Prioridade, Script, Unidade, WikiPage } from '@/lib/types';
+import type { Coluna, DadosPainel, Empresa, Missao, Papel, Pessoa, Prioridade, Script, Unidade, WikiPage } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +27,7 @@ interface LinhaPessoa {
   id: string;
   nome: string;
   papel: Pessoa['papel'];
+  papeis: Papel[] | null;
   unidade_id: string | null;
   cargo: string;
   ativo: boolean;
@@ -96,7 +97,7 @@ export async function GET() {
       [empresaId]
     ),
     query<LinhaPessoa>(
-      'SELECT id, nome, papel, unidade_id, cargo, ativo FROM usuarios WHERE empresa_id = $1 ORDER BY nome',
+      'SELECT id, nome, papel, papeis, unidade_id, cargo, ativo FROM usuarios WHERE empresa_id = $1 ORDER BY nome',
       [empresaId]
     ),
     query<LinhaColuna>('SELECT id, nome, cor FROM colunas WHERE empresa_id = $1 ORDER BY posicao, nome', [empresaId]),
@@ -147,6 +148,7 @@ export async function GET() {
         id: linha.id,
         nome: linha.nome,
         papel: linha.papel,
+        papeis: linha.papeis && linha.papeis.length ? linha.papeis : [linha.papel],
         unidadeId: linha.unidade_id,
         cargo: linha.cargo,
         ativo: linha.ativo
