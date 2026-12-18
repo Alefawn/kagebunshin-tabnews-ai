@@ -90,7 +90,7 @@ export async function GET(request: Request) {
         usuarioId = porEmail[0].id;
       } else {
         const criados = await query<{ id: string }>(
-          "INSERT INTO usuarios (nome, email, google_id, papel, ativo) VALUES ($1, $2, $3, 'usuario', true) RETURNING id",
+          "INSERT INTO usuarios (nome, email, google_id, papel, papeis, ativo) VALUES ($1, $2, $3, 'usuario', ARRAY['usuario'], true) RETURNING id",
           [(perfil.name || '').trim() || email, email, googleId]
         );
         usuarioId = criados[0].id;

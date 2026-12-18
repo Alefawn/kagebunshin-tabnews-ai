@@ -162,7 +162,7 @@ async function criarAdmin(client) {
   if (senha.length < 8) falhar('ADMIN_PASSWORD precisa ter pelo menos 8 caracteres.');
 
   await client.query(
-    "INSERT INTO usuarios (nome, email, senha_hash, papel, ativo) VALUES ($1, $2, $3, 'admin', true)",
+    "INSERT INTO usuarios (nome, email, senha_hash, papel, papeis, ativo) VALUES ($1, $2, $3, 'admin', ARRAY['admin'], true)",
     [nome, email, hashSenha(senha)]
   );
   return { criado: true, email };
@@ -235,7 +235,7 @@ async function criarEmpresaExemplo(client, emailAdmin) {
 
   if (emailAdmin) {
     await client.query(
-      "UPDATE usuarios SET empresa_id = $1, unidade_id = NULL, papel = 'admin' WHERE lower(email) = $2 AND empresa_id IS NULL",
+      "UPDATE usuarios SET empresa_id = $1, unidade_id = NULL, papel = 'admin', papeis = ARRAY['admin'] WHERE lower(email) = $2 AND empresa_id IS NULL",
       [empresaId, emailAdmin]
     );
   }

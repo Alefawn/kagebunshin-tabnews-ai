@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import LandingCategorias from '@/components/LandingCategorias';
 import Marca from '@/components/Marca';
-import { temCookieSessao } from '@/lib/server/sessao';
+import { usuarioAtualSeguro } from '@/lib/server/sessao';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +29,7 @@ const RECURSOS: Recurso[] = [
     )
   },
   {
-    titulo: 'Quadros de missões',
+    titulo: 'Quadros Kanban',
     texto: 'Kanban com prioridade, prazo e responsável, colunas configuráveis e arrastar e soltar entre elas.',
     icone: (
       <>
@@ -95,7 +95,7 @@ const PASSOS = [
   },
   {
     nome: 'Usuário',
-    texto: 'Trabalha nas missões, páginas e scripts da sua unidade.'
+    texto: 'Trabalha nos cartões, páginas e scripts da sua unidade.'
   }
 ];
 
@@ -142,7 +142,7 @@ const ROTULOS_PRIORIDADE: Record<CartaoMock['prioridade'], string> = {
 };
 
 export default async function HomePage() {
-  const logado = await temCookieSessao();
+  const logado = Boolean(await usuarioAtualSeguro());
 
   return (
     <div className="landing">
@@ -188,7 +188,7 @@ export default async function HomePage() {
               Conecte equipes, tarefas e projetos <span className="landing-grad">em um só lugar</span>
             </h1>
             <p className="landing-subtitle">
-              Do planejamento à entrega: o Manager reúne quadros de missões, documentação e automações com permissões
+              Do planejamento à entrega: o Manager reúne quadros Kanban, documentação e automações com permissões
               por papel, para cada área da empresa cuidar do seu espaço.
             </p>
             <div className="landing-cta">
@@ -269,7 +269,7 @@ export default async function HomePage() {
               </div>
               <div className="landing-mockup-toast">
                 <span className="landing-mockup-toast-dot" />
-                Missão movida para Concluído
+                Cartão movido para Concluído
               </div>
             </div>
           </div>
@@ -290,7 +290,7 @@ export default async function HomePage() {
           <div className="reveal">
             <h2 id="landing-recursos">Tudo o que sua equipe precisa</h2>
             <p className="landing-lead">
-              Estrutura, missões, documentação e permissões no mesmo painel, sem depender de ferramentas soltas.
+              Estrutura, cartões, documentação e permissões no mesmo painel, sem depender de ferramentas soltas.
             </p>
           </div>
           <div className="landing-recursos reveal">
@@ -352,7 +352,7 @@ export default async function HomePage() {
 
       <footer className="landing-foot">
         <span>Manager · Gestão integrada</span>
-        <span>Unidades, missões, wiki e scripts.</span>
+        <span>Unidades, cartões, wiki e scripts.</span>
       </footer>
     </div>
   );

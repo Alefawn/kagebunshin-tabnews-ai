@@ -38,6 +38,7 @@ export interface Pessoa {
   id: string;
   nome: string;
   papel: Papel;
+  papeis: Papel[];
   unidadeId: string | null;
   cargo: string;
   ativo: boolean;
@@ -48,6 +49,7 @@ export interface UsuarioSessao {
   nome: string;
   email: string;
   papel: Papel;
+  papeis: Papel[];
   empresaId: string | null;
   unidadeId: string | null;
   cargo: string;
@@ -62,6 +64,7 @@ export interface Usuario {
   nome: string;
   email: string;
   papel: Papel;
+  papeis: Papel[];
   unidadeId: string | null;
   cargo: string;
   telefone: string;

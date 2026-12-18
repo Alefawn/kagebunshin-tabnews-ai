@@ -53,6 +53,10 @@ export function byOrdem(a: Missao, b: Missao): number {
   return (a.ordem || 0) - (b.ordem || 0);
 }
 
+export function contagemCartoes(total: number): string {
+  return total + (total === 1 ? ' cartão' : ' cartões');
+}
+
 export function lastColumnId(dados: Pick<DadosPainel, 'colunas'>): string {
   return dados.colunas.length ? dados.colunas[dados.colunas.length - 1].id : '';
 }

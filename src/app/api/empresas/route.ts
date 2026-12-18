@@ -21,10 +21,10 @@ export async function POST(request: Request) {
       descricao: texto(corpo.descricao),
       cor: texto(corpo.cor)
     });
-    await client.query("UPDATE usuarios SET empresa_id = $2, unidade_id = NULL, papel = 'admin' WHERE id = $1", [
-      usuario.id,
-      empresaId
-    ]);
+    await client.query(
+      "UPDATE usuarios SET empresa_id = $2, unidade_id = NULL, papel = 'admin', papeis = ARRAY['admin'] WHERE id = $1",
+      [usuario.id, empresaId]
+    );
     return empresaId;
   });
 

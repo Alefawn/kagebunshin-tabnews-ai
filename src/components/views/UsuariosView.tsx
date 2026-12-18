@@ -1,6 +1,6 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { useData } from '@/components/DataProvider';
 import { Modal, useUI } from '@/components/UIProvider';
@@ -11,7 +11,8 @@ import {
   estaNaSubarvore,
   papeisAtribuiveis,
   podeEditarUsuario,
-  podeGerenciarUsuarios
+  podeGerenciarUsuarios,
+  TODOS_PAPEIS
 } from '@/lib/permissoes';
 import { DESCRICAO_PAPEIS, PAPEIS, caminhoTexto } from '@/lib/store';
 import type { Papel, Usuario } from '@/lib/types';
@@ -33,13 +34,35 @@ function UsuarioFormModal({
   const [email, setEmail] = useState(alvo ? alvo.email : '');
   const [senha, setSenha] = useState('');
   const [unidadeId, setUnidadeId] = useState(alvo ? alvo.unidadeId || '' : usuario.unidadeId || '');
-  const [papel, setPapel] = useState<Papel>(alvo ? alvo.papel : 'usuario');
+  const [papeisSelecionados, setPapeisSelecionados] = useState<Papel[]>(
+    alvo ? (alvo.papeis.length ? alvo.papeis : [alvo.papel]) : ['usuario']
+  );
   const [cargo, setCargo] = useState(alvo ? alvo.cargo : '');
   const [ativo, setAtivo] = useState(alvo ? alvo.ativo : true);
   const [salvando, setSalvando] = useState(false);
 
   const papeis = papeisAtribuiveis(usuario, arvore, unidadeId || null);
-  const papelEfetivo: Papel = papeis.indexOf(papel) === -1 ? papeis[0] || 'usuario' : papel;
+  const chavePapeis = papeis.join(',');
+
+  useEffect(() => {
+    setPapeisSelecionados((atual) => {
+      const mantidos = atual.filter((valor) => papeis.includes(valor));
+      if (mantidos.length) return mantidos;
+      return papeis.length ? [papeis[0]] : [];
+    });
+  }, [chavePapeis]);
+
+  const alternarPapel = (valor: Papel) => {
+    setPapeisSelecionados((atual) => {
+      if (atual.includes(valor)) {
+        if (atual.length === 1) return atual;
+        return atual.filter((item) => item !== valor);
+      }
+      if (valor === 'usuario') return ['usuario'];
+      const semUsuario: Papel[] = atual.filter((item) => item !== 'usuario');
+      return TODOS_PAPEIS.filter((item) => semUsuario.includes(item) || item === valor);
+    });
+  };
 
   const salvar = async () => {
     const valorNome = nome.trim();
@@ -60,13 +83,17 @@ function UsuarioFormModal({
       toast('Escolha uma unidade para esta pessoa.', 'error');
       return;
     }
+    if (!papeisSelecionados.length) {
+      toast('Escolha pelo menos um papel.', 'error');
+      return;
+    }
     setSalvando(true);
     try {
       const dadosUsuario = {
         nome: valorNome,
         email: valorEmail,
         senha: senha || undefined,
-        papel: papelEfetivo,
+        papeis: papeisSelecionados,
         unidadeId: unidadeId || null,
         cargo: cargo.trim(),
         ativo
@@ -155,23 +182,26 @@ function UsuarioFormModal({
           />
         </div>
         <div className="field span-2">
-          <label>Papel *</label>
-          <div className="papel-cards" role="radiogroup" aria-label="Papel">
+          <label>Papéis *</label>
+          <div className="papel-cards" role="group" aria-label="Papéis">
             {papeis.map((valor) => (
-              <label className={'papel-card' + (papelEfetivo === valor ? ' active' : '')} key={valor}>
+              <label
+                className={'papel-card' + (papeisSelecionados.includes(valor) ? ' active' : '')}
+                key={valor}
+              >
                 <input
-                  type="radio"
-                  name="pessoa-papel"
+                  type="checkbox"
+                  name="pessoa-papeis"
                   value={valor}
-                  checked={papelEfetivo === valor}
-                  onChange={() => setPapel(valor)}
+                  checked={papeisSelecionados.includes(valor)}
+                  onChange={() => alternarPapel(valor)}
                 />
                 <span className={'badge badge-' + valor}>{PAPEIS[valor]}</span>
                 <small>{DESCRICAO_PAPEIS[valor]}</small>
               </label>
             ))}
           </div>
-          {papeis.length ? null : <small className="auth-hint">Escolha uma unidade para definir o papel.</small>}
+          {papeis.length ? null : <small className="auth-hint">Escolha uma unidade para definir os papéis.</small>}
         </div>
         <div className="field">
           <label htmlFor="pessoa-cargo">Cargo</label>
@@ -203,7 +233,10 @@ function UsuarioFormModal({
 
 export default function UsuariosView() {
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const unidadeParam = searchParams.get('unidade') || '';
+  const novoParam = searchParams.get('novo') === '1';
   const { dados, usuario, arvore, listarUsuarios, removerUsuario, recarregar } = useData();
   const { toast, confirm } = useUI();
   const [usuarios, setUsuarios] = useState<Usuario[] | null>(null);
@@ -234,6 +267,12 @@ export default function UsuariosView() {
     carregar();
   }, [carregar, permitido]);
 
+  useEffect(() => {
+    if (!novoParam || !permitido) return;
+    setFormulario({ alvo: null });
+    router.replace(pathname);
+  }, [novoParam, permitido, router, pathname]);
+
   if (!permitido) {
     return <p className="empty">Acesso restrito.</p>;
   }
@@ -242,7 +281,8 @@ export default function UsuariosView() {
   const alcance = filtroUnidade ? descendentes(arvore, filtroUnidade) : null;
   const lista = (usuarios || []).filter((item) => {
     if (termo && (item.nome + ' ' + item.email + ' ' + item.cargo).toLowerCase().indexOf(termo) === -1) return false;
-    if (filtroPapel && item.papel !== filtroPapel) return false;
+    if (filtroPapel && (item.papeis.length ? item.papeis : [item.papel]).indexOf(filtroPapel as Papel) === -1)
+      return false;
     if (alcance) {
       if (!item.unidadeId) return false;
       if (incluirSubunidades ? !alcance.has(item.unidadeId) : item.unidadeId !== filtroUnidade) return false;
@@ -281,7 +321,7 @@ export default function UsuariosView() {
         </div>
         <div className="page-actions">
           <button className="btn btn-primary" type="button" onClick={() => setFormulario({ alvo: null })}>
-            Nova pessoa
+            + Novo
           </button>
         </div>
       </div>
@@ -356,7 +396,11 @@ export default function UsuariosView() {
                   <small>{item.email}</small>
                 </span>
                 <span className="pessoa-cargo small muted">{item.cargo || 'Sem cargo'}</span>
-                <span className={'badge badge-' + item.papel}>{PAPEIS[item.papel]}</span>
+                {(item.papeis.length ? item.papeis : [item.papel]).map((valor) => (
+                  <span className={'badge badge-' + valor} key={valor}>
+                    {PAPEIS[valor]}
+                  </span>
+                ))}
                 <span className="pessoa-unidade small">
                   {item.unidadeId ? caminhoTexto(dados.unidades, item.unidadeId) : 'Sem unidade'}
                 </span>

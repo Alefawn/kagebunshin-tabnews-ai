@@ -45,8 +45,8 @@ const NAV: NavItem[] = [
     )
   },
   {
-    href: '/missoes',
-    label: 'Missões',
+    href: '/kanban',
+    label: 'Kanban',
     icon: (
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <rect x="3" y="4" width="5" height="16" rx="1.5" />
@@ -106,7 +106,7 @@ const NAV: NavItem[] = [
 const TITULOS: Record<string, string> = {
   '/inicio': 'Início',
   '/estrutura': 'Estrutura',
-  '/missoes': 'Missões',
+  '/kanban': 'Kanban',
   '/wiki': 'Wiki',
   '/scripts': 'Scripts',
   '/usuarios': 'Pessoas',
@@ -147,6 +147,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
   const titulo = TITULOS[pathname] || 'Início';
   const semEmpresa = !dados.empresa;
+  const papeisUsuario = usuario.papeis.length ? usuario.papeis : [usuario.papel];
   const itens = semEmpresa ? [] : NAV.filter((item) => !item.restrito || podeGerenciarUsuarios(usuario));
 
   const alternarTema = () => {
@@ -202,7 +203,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             </span>
             <span className="user-meta">
               <strong>{usuario.nome || 'Sem nome'}</strong>
-              <small>{PAPEIS[usuario.papel]}</small>
+              <small>{papeisUsuario.map((papel) => PAPEIS[papel]).join(' · ')}</small>
             </span>
           </Link>
           <button

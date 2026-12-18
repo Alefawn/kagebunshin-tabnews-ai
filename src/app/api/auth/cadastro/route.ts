@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   const usuarioId = await transaction(async (client) => {
     const empresaId = await criarEmpresa(client, { nome: nomeEmpresa });
     const criados = await client.query<{ id: string }>(
-      "INSERT INTO usuarios (nome, email, senha_hash, papel, empresa_id, ativo) VALUES ($1, $2, $3, 'admin', $4, true) RETURNING id",
+      "INSERT INTO usuarios (nome, email, senha_hash, papel, papeis, empresa_id, ativo) VALUES ($1, $2, $3, 'admin', ARRAY['admin'], $4, true) RETURNING id",
       [nome, email, await hashSenha(senha), empresaId]
     );
     return criados.rows[0].id;

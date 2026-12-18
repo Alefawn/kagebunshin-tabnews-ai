@@ -20,6 +20,7 @@ export default function PerfilView() {
 
   const empresa = dados.empresa;
   const caminho = usuario.unidadeId ? caminhoTexto(dados.unidades, usuario.unidadeId) : 'Sem unidade';
+  const papeisUsuario = usuario.papeis.length ? usuario.papeis : [usuario.papel];
 
   const salvar = async () => {
     const valorNome = nome.trim();
@@ -78,7 +79,11 @@ export default function PerfilView() {
           <small id="perfil-preview-cargo">{cargo || 'Sem cargo'}</small>
           <span className="badge">{usuario.email}</span>
           {empresa ? <span className="badge">{empresa.nome}</span> : null}
-          <span className={'badge badge-' + usuario.papel}>{PAPEIS[usuario.papel]}</span>
+          {papeisUsuario.map((papel) => (
+            <span className={'badge badge-' + papel} key={papel}>
+              {PAPEIS[papel]}
+            </span>
+          ))}
           {usuario.temGoogle ? <span className="badge badge-accent">Conta Google vinculada</span> : null}
         </div>
         <div className="card profile-form">
@@ -122,8 +127,17 @@ export default function PerfilView() {
             </div>
             <div className="field">
               <label htmlFor="perfil-papel">Papel</label>
-              <input className="input" id="perfil-papel" type="text" value={PAPEIS[usuario.papel]} disabled readOnly />
-              <small className="auth-hint">{DESCRICAO_PAPEIS[usuario.papel]}</small>
+              <input
+                className="input"
+                id="perfil-papel"
+                type="text"
+                value={papeisUsuario.map((papel) => PAPEIS[papel]).join(' · ')}
+                disabled
+                readOnly
+              />
+              <small className="auth-hint">
+                {papeisUsuario.map((papel) => DESCRICAO_PAPEIS[papel]).join(' ')}
+              </small>
             </div>
             <div className="field">
               <label htmlFor="perfil-empresa">Empresa</label>
